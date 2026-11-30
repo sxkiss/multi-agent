@@ -151,11 +151,14 @@ def register_file_routes(app, base_dir: str) -> None:
                             f"文件大小超过限制（{max_upload_size // 1024 // 1024}MB）",
                         ))
                     out.write(chunk)
-            rel = os.path.relpath(dest, _BASE_DIR)
+            # 返回绝对路径：下游（插件引用的 file attachment / agent 的
+            # _process_file_reference）直接用该路径 Read，不依赖调用方 cwd。
+            # 相对路径 uploads/xxx 只在 BT 根为 cwd 时命中，换工作目录就落空。
+            # /api/files/raw 已兼容绝对路径（uploads 在 _SERVE_ROOTS 白名单内）。
             return JSONResponse(public.return_data(True, data={
                 "name": fname,
-                "path": rel,
-                "url": "/api/files/raw?path=" + urllib.parse.quote(rel),
+                "path": dest,
+                "url": "/api/files/raw?path=" + urllib.parse.quote(dest),
                 "size": size,
             }))
         except Exception:
