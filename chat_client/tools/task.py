@@ -426,6 +426,22 @@ assistant: "I'm going to use the Task tool to launch the with the greeting-respo
             except Exception:
                 logger.warning("子代理资源清理失败", exc_info=True)
 
+    def _is_transient_upstream_error(exc) -> bool:
+        """判断是否 504 类上游瞬时故障（值得 Task 层重派一次）。
+
+        只认上游超时/504 这类"换个时间重发大概率就好"的错误，不认确定性
+        4xx（invalid_prompt / 内容策略等，重发必然再失败）。
+        """
+        msg = str(exc).lower()
+        if "504" in msg:
+            return True
+        # 上游首字节超时 / 网关超时（各家代理文案不同，按语义匹配）
+        if any(k in msg for k in (
+                "first byte timeout", "upstream timeout", "upstream first byte",
+                "gateway timeout", "upstream connect error", "upstream stream read error")):
+            return True
+        return False
+
     def _run_subagent():
         # 继承父会话的 job 上下文：子代理的工具进度/取消检查跟随父会话
         if parent_job is not None:
@@ -433,27 +449,50 @@ assistant: "I'm going to use the Task tool to launch the with the greeting-respo
                 _restore_job_ctx(parent_job)
             except Exception:
                 pass
-        try:
-            full_response = ""
-            for chunk in agent.chat(full_prompt):
-                if chunk.get("type") == "content":
-                    full_response += chunk.get("response", "")
-                elif chunk.get("type") == "error":
-                    raise RuntimeError(chunk.get("data") or "子代理执行出错")
-            output = [
-                f"subagent_session_id: {session_id}",
-                "",
-                "<task_result>",
-                full_response,
-                "</task_result>",
-            ]
-            # 先安全 close 子代理，再 set_result 触发回调 notify_done（status=done），
-            # 避免 set_result 回调置 done 时 close() 尚未执行造成的时序竞争（flaky）
-            _safe_close_agent(agent)
-            fut.set_result(_xml_response("done", "\n".join(output)))
-        except Exception as e:
-            _safe_close_agent(agent)
-            fut.set_exception(e)
+        cur_agent = agent
+        retry_done = False   # Task 层只重派一次，避免无限循环
+        while True:
+            try:
+                full_response = ""
+                for chunk in cur_agent.chat(full_prompt):
+                    if chunk.get("type") == "content":
+                        full_response += chunk.get("response", "")
+                    elif chunk.get("type") == "error":
+                        raise RuntimeError(chunk.get("data") or "子代理执行出错")
+                output = [
+                    f"subagent_session_id: {session_id}",
+                    "",
+                    "<task_result>",
+                    full_response,
+                    "</task_result>",
+                ]
+                # 先安全 close 子代理，再 set_result 触发回调 notify_done（status=done），
+                # 避免 set_result 回调置 done 时 close() 尚未执行造成的时序竞争（flaky）
+                _safe_close_agent(cur_agent)
+                fut.set_result(_xml_response("done", "\n".join(output)))
+                return
+            except Exception as e:
+                # 504 类上游瞬时故障：Task 层重建 agent 重派一次
+                if not retry_done and _is_transient_upstream_error(e):
+                    retry_done = True
+                    logger.warning(
+                        "[Task-Retry] 子代理遇 504 类瞬时故障，5s 后重建 agent 重派一次 "
+                        "bg_task_id=%s sid=%s error=%s",
+                        bg_task_id[:12], session_id, str(e)[:120],
+                    )
+                    _safe_close_agent(cur_agent)
+                    time.sleep(5)
+                    try:
+                        # 重建同 session agent（复用 config，保留会话历史连续）
+                        cur_agent = Agent(session_id=session_id, config=config)
+                    except Exception as e2:
+                        logger.error("[Task-Retry] 重建 agent 失败，放弃重派: %s", e2)
+                        fut.set_exception(e)
+                        return
+                    continue
+                _safe_close_agent(cur_agent)
+                fut.set_exception(e)
+                return
 
     threading.Thread(
         target=_run_subagent,
