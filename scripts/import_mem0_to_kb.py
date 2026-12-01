@@ -1,14 +1,25 @@
 #!/usr/bin/env python3
 """批量导入 mem0 记忆到知识库（2026-10-13）
 
-流程：拉取全部记忆（/memories?limit=1000）→ 逐条 KnowledgeAdd(text=) 入库
+流程：拉取全部记忆（/memories?limit=2000）→ 逐条 KnowledgeAdd(text=) 入库
 命名：mem0-<agent>-<id前8位>
 进度：分批打印到 stdout + 写日志文件，支持断点续传（跳过已入库 doc_id）
 """
+import fcntl
 import json
 import os
 import sys
 import time
+
+# 单实例锁：cron 每10分钟触发，但一次全量同步可能跑十几分钟，
+# 不加锁会多进程并发写 chunks.json.tmp 互相 rename 导致写失败/损坏。
+LOCK_F = "/home/sxkiss/bt/scripts/.import_mem0.lock"
+_lock_handle = open(LOCK_F, "w")
+try:
+    fcntl.flock(_lock_handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+except BlockingIOError:
+    print(f"[{time.strftime('%H:%M:%S')}] 已有同步实例在运行，本次跳过", flush=True)
+    sys.exit(0)
 
 sys.path.insert(0, "/home/sxkiss/bt")
 import requests
@@ -32,7 +43,7 @@ def get_agent(m: dict) -> str:
 def main():
     # 1. 拉取全部记忆
     log("拉取 mem0 全部记忆…")
-    r = requests.get(MEM0_URL, params={"limit": 1000}, timeout=15)
+    r = requests.get(MEM0_URL, params={"limit": 2000}, timeout=15)
     data = r.json()
     mems = data.get("results") or []
     log(f"共 {len(mems)} 条记忆")
