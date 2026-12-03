@@ -255,6 +255,25 @@ def _find_instance(instance_id: str) -> dict[str, Any] | None:
     return None
 
 
+def _instance_cfg_for_channel(channel_id: str) -> dict[str, Any]:
+    """按运行中的 channel_id 反查其所属实例的配置。
+
+    每个通道实例是**独立配置**（workspace / template / mode 各自不同）。
+    processor 处理入站消息时拿到的 ``message.channel_id`` 是底层通道注册键，
+    必须经 ``_manager_instances`` 映射回 instance_id 才能定位到「这一条通道」
+    自己的配置，而不能只看 channel_type（同类通道多实例时会串配置）。
+
+    找不到（未启动 / 非实例通道 / 兼容老 kind）时返回 {}，调用方回退顶层配置。
+    """
+    cid = str(channel_id or "")
+    if not cid:
+        return {}
+    iid = _manager_instances.get(cid)
+    if not iid:
+        return {}
+    return _find_instance(iid) or {}
+
+
 def _instance_meta(instance_id: str) -> dict[str, Any] | None:
     return _find_instance(instance_id)
 
