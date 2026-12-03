@@ -16,7 +16,10 @@ import json
 import os
 import random
 import re
+import shutil
+import subprocess
 import sys
+import tempfile
 import time
 import urllib.error
 import urllib.parse
@@ -147,6 +150,53 @@ def _b64_file(path: str) -> str:
     return base64.b64encode(p.read_bytes()).decode()
 
 
+def _extract_video_thumb(path: str, width: int = 360) -> str:
+    """用 ffmpeg 抽视频首帧转 JPEG 并返回 Base64；失败返回空串（不阻塞主流程）。
+
+    875 的 /Msg/SendVideo 必须带 ImageBase64（封面），缺省/空 → 网关报
+    「视频缩略图解码失败：<nil>」（Code=-8）。这里自动从视频抽帧兜底。
+    """
+    if not shutil.which("ffmpeg"):
+        return ""
+    tmp = None
+    try:
+        fd, tmp = tempfile.mkstemp(suffix=".jpg")
+        os.close(fd)
+        cmd = [
+            "ffmpeg", "-y", "-loglevel", "error", "-i", str(path),
+            "-vframes", "1", "-vf", f"scale={int(width)}:-1", "-q:v", "5", tmp,
+        ]
+        subprocess.run(cmd, check=True, timeout=60,
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        data = Path(tmp).read_bytes()
+        if not data:
+            return ""
+        return base64.b64encode(data).decode()
+    except Exception:
+        return ""
+    finally:
+        if tmp and os.path.exists(tmp):
+            try:
+                os.remove(tmp)
+            except OSError:
+                pass
+
+
+def _video_duration(path: str) -> int:
+    """用 ffprobe 读视频时长（秒，四舍五入）；失败返回 0。"""
+    if not shutil.which("ffprobe"):
+        return 0
+    try:
+        out = subprocess.run(
+            ["ffprobe", "-v", "error", "-show_entries", "format=duration",
+             "-of", "csv=p=0", str(path)],
+            check=True, timeout=30, capture_output=True, text=True,
+        ).stdout.strip()
+        return int(round(float(out))) if out else 0
+    except Exception:
+        return 0
+
+
 def _build(sub: str, a: argparse.Namespace) -> tuple[str, dict]:
     """按 msg_type 生成 (path, body)。"""
     to = (a.to or "").strip()
@@ -163,8 +213,23 @@ def _build(sub: str, a: argparse.Namespace) -> tuple[str, dict]:
         return "/Msg/UploadImg", {"ToWxid": to, "Base64": _b64_file(a.path)}
 
     if sub == "video":
-        body = {"ToWxid": to, "Base64": _b64_file(a.path), "PlayLength": int(a.seconds or 0)}
-        # 875 封面可选；没有就留空，不阻塞主流程
+        secs = int(a.seconds or 0)
+        if secs <= 0:
+            secs = _video_duration(a.path) or 1
+        # 875 /Msg/SendVideo 的封面字段是 ImageBase64（必填），缺失会报
+        # 「视频缩略图解码失败：<nil>」。优先用 --thumb 指定图，否则自动抽首帧。
+        thumb = ""
+        thumb_src = (getattr(a, "thumb", "") or "").strip()
+        if thumb_src:
+            if Path(thumb_src).is_file():
+                thumb = _b64_file(thumb_src)
+            else:
+                raise FileNotFoundError(f"封面文件不存在: {thumb_src}")
+        if not thumb:
+            thumb = _extract_video_thumb(a.path)
+        body = {"ToWxid": to, "Base64": _b64_file(a.path), "PlayLength": secs}
+        if thumb:
+            body["ImageBase64"] = thumb
         return "/Msg/SendVideo", body
 
     if sub == "voice":
@@ -292,7 +357,7 @@ def _parser() -> argparse.ArgumentParser:
     t.add_argument("--at-name", action="append", default=[])
 
     add("image", "--path")
-    v = add("video", "--path")
+    v = add("video", "--path", "--thumb")
     v.add_argument("--seconds", default="0")
     vo = add("voice", "--path", "--format")
     vo.add_argument("--seconds", default="0")

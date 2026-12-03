@@ -197,7 +197,8 @@ def _dispatch_875(
         if mt == "voice":
             cmd += ["--format", voice_format, "--seconds", str(seconds)]
         elif mt == "video":
-            cmd += ["--seconds", str(seconds)]
+            # seconds 是语音时长参数（默认2），不塞给视频；让技能 CLI 用 ffprobe 自动读真实时长
+            pass
         elif mt == "file" and file_name:
             cmd += ["--name", file_name]
     elif mt == "link":
