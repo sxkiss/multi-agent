@@ -69,7 +69,7 @@ swagger basePath = `/api`，故 `/Msg/SendTxt` → `/api/Msg/SendTxt`。
 |---|---|---|
 | text | `/api/Msg/SendTxt` | `ToWxid`,`Content`,`Type=1`,`At`(群@逗号分隔) |
 | image | `/api/Msg/UploadImg` | `ToWxid`,`Base64` |
-| video | `/api/Msg/SendVideo` | `ToWxid`,`Base64`,`PlayLength`(秒) |
+| video | `/api/Msg/SendVideo` | `ToWxid`,`Base64`,`PlayLength`(秒),**`ImageBase64`(封面,必填)** |
 | voice | `/api/Msg/SendVoice` | `ToWxid`,`Base64`,`Type`,`VoiceTime`(毫秒) |
 | file | `/api/Msg/SendFile` | `ToWxid`,`Base64`,`FileName` |
 | link | `/api/Msg/SendAppMessage` | `items:[{kind:"link",link:{title,url,description,thumbUrl}}]` |
@@ -77,6 +77,11 @@ swagger basePath = `/api`，故 `/Msg/SendTxt` → `/api/Msg/SendTxt`。
 | music | `/api/Msg/SendApp` | `ToWxid`,`Type=3`,`Xml`(appmsg，**appid 显式写入**)；默认从内置 appid 池随机抽 |
 
 媒体全部 **Base64 直传**，无 CDN 分步上传；不要碰 `SendCDN*`（那是转发已有消息用的）。
+
+> **视频封面必填（2026-12-03 修复）**：`/Msg/SendVideo` 缺 `ImageBase64` 会报
+> `Code=-8 视频缩略图解码失败：<nil>`（与视频编码无关，别反复重编码）。
+> `video` 子命令已内置兜底：优先 `--thumb <图片>`，否则用 ffmpeg 自动抽首帧转 JPEG（宽 360）；
+> `--seconds` 不传时自动用 ffprobe 读真实时长。
 
 > **语音长度上限（2026-11-16 实测）**：`/Msg/SendVoice` 单次语音 >65000 字节会被网关拒收
 > （`Code=-2`、`Offset=65000`，错码误标 `INVALID_CREDENTIAL`）。`voice` 子命令已内置分片：
@@ -91,7 +96,7 @@ swagger basePath = `/api`，故 `/Msg/SendTxt` → `/api/Msg/SendTxt`。
 ```bash
 python3 scripts/send_875.py text  --to <wxid|xxx@chatroom> --text "你好" [--at wxid1 --at wxid2]
 python3 scripts/send_875.py image --to <wxid> --path /abs/a.jpg
-python3 scripts/send_875.py video --to <wxid> --path /abs/a.mp4 --seconds 10
+python3 scripts/send_875.py video --to <wxid> --path /abs/a.mp4 [--seconds 10] [--thumb /abs/cover.jpg]
 python3 scripts/send_875.py voice --to <wxid> --path /abs/a.mp3 --format mp3 --seconds 3
 python3 scripts/send_875.py file  --to <wxid> --path /abs/a.pdf --name a.pdf
 python3 scripts/send_875.py link  --to <wxid> --url https://x --title 标题 --desc 摘要 --thumb-url https://x/t.jpg
