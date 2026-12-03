@@ -1,5 +1,5 @@
 """
-BT 工具 MCP server：将 ToolRegistry 中的全部自研工具暴露为 MCP 工具。
+multi-agent 工具 MCP server：将 ToolRegistry 中的全部自研工具暴露为 MCP 工具。
 
 支持两种模式：
 - stdio 模式：opencode 通过 stdio 直接拉起（默认）

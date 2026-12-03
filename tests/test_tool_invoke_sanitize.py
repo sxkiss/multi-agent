@@ -6,7 +6,7 @@ Agent._parse_invoke_tool_calls / _strip_invoke_blocks / _sanitize_messages_for_a
 存在意义：模型（尤其 GLM/自研系）在长会话/特定任务下会把工具调用写成
 Claude Code 风格的 <invoke name="..."> 文本，还会退化成 <skill name="X"> +
 <parameter name="..."> 形式（实测会话 1792221089608 中 <skill name="Bash"> 出现 33 次、
-<parameter name="command"> 出现 35 次、<invoke name="Bash"> 出现 7 次）。BT 若
+<parameter name="command"> 出现 35 次、<invoke name="Bash"> 出现 7 次）。multi-agent 若
 不解析这类文本，模型以为自己在调工具、实际只发了正文 → 任务卡死/中断；
 且历史里残留的伪调用块会诱导模型持续模仿，形成污染循环。
 
@@ -69,7 +69,7 @@ class ParseInvokeToolCallsTest(unittest.TestCase):
         content = (
             '让我用 Read 工具直接确认文件状态。\n'
             '<invoke name="Read">\n'
-            '<parameter name="file_path" string="true">/home/sxkiss/bt/static/platform_panel.html</parameter>\n'
+            '<parameter name="file_path" string="true">/home/sxkiss/multi-agent/static/platform_panel.html</parameter>\n'
             '<parameter name="limit" string="false">5</parameter>\n'
             # 没有 </invoke>，块延伸到文本末尾
         )
@@ -77,7 +77,7 @@ class ParseInvokeToolCallsTest(unittest.TestCase):
         self.assertEqual(len(tcs), 1)
         name, args = tcs[0]
         self.assertEqual(name, "Read")
-        self.assertEqual(args.get("file_path"), "/home/sxkiss/bt/static/platform_panel.html")
+        self.assertEqual(args.get("file_path"), "/home/sxkiss/multi-agent/static/platform_panel.html")
         self.assertEqual(args.get("limit"), "5")
 
     def test_unclosed_invoke_no_parameter_close(self):
@@ -112,7 +112,7 @@ class ParseSkillNameToolCallsTest(unittest.TestCase):
         content = (
             '我用 git filter-branch 修正提交。\n\n'
             '<skill name="Bash">\n'
-            '<parameter name="command">cd /home/sxkiss/bt && git filter-branch -f</parameter>\n'
+            '<parameter name="command">cd /home/sxkiss/multi-agent && git filter-branch -f</parameter>\n'
             '</skill>\n'
         )
         tcs = Agent._parse_invoke_tool_calls(content)
@@ -126,7 +126,7 @@ class ParseSkillNameToolCallsTest(unittest.TestCase):
         content = (
             '让我核对 `_remote_spec_for` 的 OAuth2 分支。\n\n'
             '<skill name="Edit">\n'
-            '<parameter name="path">/home/sxkiss/bt/connector_hub/connectors_service.py</parameter>\n'
+            '<parameter name="path">/home/sxkiss/multi-agent/connector_hub/connectors_service.py</parameter>\n'
             '<parameter name="new_str">    # OAuth2 类 remote</parameter>\n'
             '</skill>\n'
         )
@@ -134,7 +134,7 @@ class ParseSkillNameToolCallsTest(unittest.TestCase):
         self.assertEqual(len(tcs), 1)
         name, args = tcs[0]
         self.assertEqual(name, "Edit")
-        self.assertEqual(args.get("path"), "/home/sxkiss/bt/connector_hub/connectors_service.py")
+        self.assertEqual(args.get("path"), "/home/sxkiss/multi-agent/connector_hub/connectors_service.py")
         self.assertTrue("OAuth2" in args.get("new_str", ""))
 
     def test_skill_name_multiple(self):
@@ -217,7 +217,7 @@ class StripInvokeBlocksTest(unittest.TestCase):
         content = (
             '确认文件状态。\n'
             '<invoke name="Read">\n'
-            '<parameter name="file_path">/home/sxkiss/bt/x</parameter>\n'
+            '<parameter name="file_path">/home/sxkiss/multi-agent/x</parameter>\n'
             # 没有 </invoke>
         )
         cleaned = Agent._strip_invoke_blocks(content)
@@ -230,7 +230,7 @@ class StripInvokeBlocksTest(unittest.TestCase):
         content = (
             '让我用 Read 工具直接确认文件状态。\n'
             '<invoke name="Read">\n'
-            '<parameter name="file_path" string="true">/home/sxkiss/bt/static/platform_panel.html</parameter>\n'
+            '<parameter name="file_path" string="true">/home/sxkiss/multi-agent/static/platform_panel.html</parameter>\n'
             '<parameter name="limit" string="false">5</parameter>\n'
             # 未闭合（真实数据中漏掉 </invoke>）
             '收尾文本'

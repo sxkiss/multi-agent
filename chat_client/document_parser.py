@@ -4,7 +4,7 @@
 @position: Knowledge layer — 文档解析 + 切块 + OCR，供知识库入库管线使用
 @auto-doc: Update header and folder INDEX.md when this file changes
 
-按 BT 现有依赖（docx/pptx/openpyxl/bs4 + rapidocr）实现。
+按 multi-agent 现有依赖（docx/pptx/openpyxl/bs4 + rapidocr）实现。
 """
 from __future__ import annotations
 

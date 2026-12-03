@@ -4,7 +4,7 @@
 @auto-doc: Update header and folder INDEX.md when this file changes
 
 
-bt 此前 add_document 是**同步**的——大文档/批量入库会阻塞请求。本模块提供
+multi-agent 此前 add_document 是**同步**的——大文档/批量入库会阻塞请求。本模块提供
 异步索引队列：
 
 - 提交任务：submit(kb, doc) → 返回 job_id
@@ -12,7 +12,7 @@ bt 此前 add_document 是**同步**的——大文档/批量入库会阻塞请�
 - 状态查询：status(job_id) → pending/running/done/failed
 - 队列统计：stats()
 
-设计取舍：用信号量并发+原子替换；bt 单库场景用单 worker 顺序处理
+设计取舍：用信号量并发+原子替换；multi-agent 单库场景用单 worker 顺序处理
 即可（避免并发写 JSON 向量库的竞争）。
 """
 import logging

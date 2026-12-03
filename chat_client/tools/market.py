@@ -707,7 +707,7 @@ def InstallExpert(name: str, department: str = "experts", member_name: str = "",
     local_expert = None
     try:
         from .. import experts as _experts
-        _base = os.path.dirname(_MARKET_CACHE_DIR)  # bt 项目根目录
+        _base = os.path.dirname(_MARKET_CACHE_DIR)  # multi-agent 项目根目录
         local_expert = _experts.get_catalog(_base).get(key)
     except Exception as e:  # noqa: BLE001 - 本地库异常不影响市场回退
         logger.debug("本地专家库查询失败（回退市场）: %s", e)
@@ -1184,13 +1184,13 @@ def McpMarket(keyword: str = "", limit: int = 20) -> str:
 
 
 # ============================================================
-# WorkBuddy 连接器市场（443 个连接器，已集成进 BT connector_hub）
+# WorkBuddy 连接器市场（443 个连接器，已集成进 multi-agent connector_hub）
 #
 # 数据源：https://static.workbuddy.cn/connectors-config-v2/connectors-config.zip
-# 已导入 BT catalog（connector_hub/catalog.json），本组工具直接读本地 catalog：
+# 已导入 multi-agent catalog（connector_hub/catalog.json），本组工具直接读本地 catalog：
 # - WBConnectorMarket：搜索/分类浏览
 # - WBConnectorDetail：查看单个连接器详情（含 mcp.json 与凭据要求）
-# - WBConnectorInstall：在 BT catalog 中创建实例（无凭据直接安装，需凭据提示用户）
+# - WBConnectorInstall：在 multi-agent catalog 中创建实例（无凭据直接安装，需凭据提示用户）
 # ============================================================
 
 _CATALOG_FILE = os.path.join(

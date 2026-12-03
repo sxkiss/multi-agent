@@ -1175,7 +1175,7 @@ class ToolRegistry:
         # 协议层工具名清洗：MCP/腾讯文档等工具名可能含点号（如 doc.copy_format），
         # sub2api 转 OpenAI 协议时要求工具名只含 a-z A-Z 0-9 _ -，点号会导致
         # "invalid name: Only a-z, A-Z, 0-9, underscores, and dashes are allowed" 400，
-        # BT 侧表现为第二轮对话 500「不符合 API 协议」。
+        # multi-agent 侧表现为第二轮对话 500「不符合 API 协议」。
         # 这里把 . 替换为 _ 作为对外暴露名（safe_name），同时保留原始名注册，
         # 使 get_tool_func/safe_name 能命中同一 wrapper 执行。
         safe_name = sanitize_tool_name(name)
@@ -1412,7 +1412,7 @@ def register_tool(tool_id=None, **kwargs):
 # MCP 工具按需加载（Tool Search）
 #
 # 背景（2026-10-21 调研）：
-#   BT 启动时全量注入 MCP 工具 schema，实测 275 个 MCP 工具 + 83 个内置工具，
+#   multi-agent 启动时全量注入 MCP 工具 schema，实测 275 个 MCP 工具 + 83 个内置工具，
 #   schema 体积远超内置部分，且历史统计显示 MCP 工具调用次数为 0。
 #   对照 Codex CLI：MCP 工具默认 defer（不注入 schema），模型搜索后才展开，
 #   内置工具只有 3~15 个，因此固定开销极低。

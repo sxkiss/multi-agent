@@ -2,7 +2,7 @@
 
 踩坑记录（2026-10-21）：
     agnes 上游的 ResponseInput 是 untagged enum，反序列化时对 function_call
-    有格式要求——``id`` 必须以 ``fc_`` 开头。BT 历史里的 tool_call id 是
+    有格式要求——``id`` 必须以 ``fc_`` 开头。multi-agent 历史里的 tool_call id 是
     OpenAI 风格的 ``call_xxx``，原样透传会触发::
 
         Invalid JSON data: Failed to deserialize the JSON body into the target type:
@@ -13,15 +13,15 @@
 实测矩阵（直连 api.agnes-ai.cn/v1/responses，仅改 id）：
         id="fc_1"       -> 200
         id="fc_abc"     -> 200
-        id="call_1"     -> 400  ← BT 旧行为
+        id="call_1"     -> 400  ← multi-agent 旧行为
         id="FC_abc"     -> 400  （大小写敏感）
         无 id           -> 400
 
 为什么 call_id 也必须规范化：
-    BT → ccload(3333) → sub2api(3000) → agnes 链路有两次协议转换。
+    multi-agent → ccload(3333) → sub2api(3000) → agnes 链路有两次协议转换。
     ccload 把 responses 转成 chat 时用的是 ``call_id``，sub2api 再把 chat
     转回 responses 时又把这个值当成 ``id``。若 call_id 仍是 ``call_xxx``，
-    BT 侧的 id 修复会被中间层完全抵消（实测：仍报同一 400/500）。
+    multi-agent 侧的 id 修复会被中间层完全抵消（实测：仍报同一 400/500）。
     因此 id 与 call_id 必须同时规范化为 fc_。
 """
 

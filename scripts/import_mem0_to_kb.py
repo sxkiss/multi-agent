@@ -13,7 +13,7 @@ import time
 
 # 单实例锁：cron 每10分钟触发，但一次全量同步可能跑十几分钟，
 # 不加锁会多进程并发写 chunks.json.tmp 互相 rename 导致写失败/损坏。
-LOCK_F = "/home/sxkiss/bt/scripts/.import_mem0.lock"
+LOCK_F = "/home/sxkiss/multi-agent/scripts/.import_mem0.lock"
 _lock_handle = open(LOCK_F, "w")
 try:
     fcntl.flock(_lock_handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -21,11 +21,11 @@ except BlockingIOError:
     print(f"[{time.strftime('%H:%M:%S')}] 已有同步实例在运行，本次跳过", flush=True)
     sys.exit(0)
 
-sys.path.insert(0, "/home/sxkiss/bt")
+sys.path.insert(0, "/home/sxkiss/multi-agent")
 import requests
 from chat_client.tools.knowledge import _get_kb
 
-LOG = "/home/sxkiss/bt/mem0_import.log"
+LOG = "/home/sxkiss/multi-agent/mem0_import.log"
 MEM0_URL = "http://127.0.0.1:8000/memories"
 
 

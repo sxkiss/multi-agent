@@ -4,7 +4,7 @@
 @position: Knowledge layer — 文档知识库（解析→切块→向量化→检索→引用）
 @auto-doc: Update header and folder INDEX.md when this file changes
 
-retrieve.py + citations.py，按 BT 现有 SimpleVectorDB 的轻量 JSON 存储风格落地。
+retrieve.py + citations.py，按 multi-agent 现有 SimpleVectorDB 的轻量 JSON 存储风格落地。
 
 存储布局（storage_dir 下）：
   manifest.json   文档清单（doc_id -> 元信息）

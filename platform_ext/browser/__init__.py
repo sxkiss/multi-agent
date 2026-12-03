@@ -3,7 +3,7 @@
 会话接管 + 一键安装），不是「技能」。本包复现该能力。
 
 实现方式：vendor 官方 `octop-browser` 包（PyPI 公开，45 文件 CDP 引擎），
-打一个 websockets 版本兼容补丁（BT 环境 websockets==12，f2 库要求 <13），
+打一个 websockets 版本兼容补丁（multi-agent 环境 websockets==12，f2 库要求 <13），
 
 不破坏现有 API：所有路由走 /api/v2/browser/*。
 """

@@ -4,7 +4,7 @@
 @auto-doc: Update header and folder INDEX.md when this file changes
 
 P4-d（2026-10-15）：
-bt 此前无备份体系。本模块提供：
+multi-agent 此前无备份体系。本模块提供：
 - create_backup：把关键数据（config/sessions/crew_agents/skills_state/mcp）打包为 tar.gz
 - list_backups / restore_backup：列出与恢复
 - auto_backup_loop：后台线程按间隔自动备份（保留最近 N 份）

@@ -5,12 +5,12 @@
 
 的轻量版。
 
-bt 此前技能是扁平目录（skills/<name>/），无法跨会话打包迁移。本模块：
+multi-agent 此前技能是扁平目录（skills/<name>/），无法跨会话打包迁移。本模块：
 
 - export：把若干技能打包成 zip（含 manifest.json，记录版本/作者/依赖）
 - import：解压 zip 并安全校验（防路径穿越/防覆盖敏感文件）后装到 skills/
 - list_packages：列出已打包的技能（磁盘库）
-- 复用 bt 现有 skills.py 的 install_from_zip 安全校验思路
+- 复用 multi-agent 现有 skills.py 的 install_from_zip 安全校验思路
 
 """
 import json

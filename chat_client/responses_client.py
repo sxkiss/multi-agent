@@ -190,7 +190,7 @@ def build_request(
                 # 都以 "fc_" 开头，否则反序列化失败 → 400 → 被 ccload/sub2api
                 # 包装成 500（表现为多轮工具对话报 500）。
                 #
-                # 为什么 call_id 也要规范化：BT → ccload → sub2api → agnes 链路上
+                # 为什么 call_id 也要规范化：multi-agent → ccload → sub2api → agnes 链路上
                 # 有两次协议转换，ccload 转 chat 时用 call_id，sub2api 转回
                 # responses 时又把它当 id。只要 call_id 还是 call_xxx，修复就会被
                 # 中间层抵消。两端都用 fc_ 才能穿透整条链路。
