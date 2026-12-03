@@ -19,7 +19,7 @@ AuthKind = Literal[
 McpMode = Literal["remote", "gateway", "internal", "stdio", "cli"]
 CredentialFieldType = Literal["text", "password", "url", "tags"]
 
-# BT 实际支持录入的凭据类型（oauth 类型走手动粘贴 access_token 兜底，同样可接入）
+# multi-agent 实际支持录入的凭据类型（oauth 类型走手动粘贴 access_token 兜底，同样可接入）
 SUPPORTED_AUTH_KINDS = frozenset({
     "none", "personal_token", "api_key", "imap_app_password", "custom_fields", "oauth",
 })
@@ -31,7 +31,7 @@ GATEWAY_KINDS = frozenset({
     "feishu-cli", "wecom-cli", "obsidian-cli", "weknora",
 })
 
-# internal 模式（自托管 HTTP MCP）；BT 暂无对应自托管服务，标记但走 gateway 协议兜底
+# internal 模式（自托管 HTTP MCP）；multi-agent 暂无对应自托管服务，标记但走 gateway 协议兜底
 INTERNAL_KINDS = frozenset({"qcc"})
 
 
@@ -90,13 +90,13 @@ class CatalogEntry:
     # ── 展示感知 ──────────────────────────────────────────
     @property
     def supported(self) -> bool:
-        """BT 能否实际录入凭据并接入。"""
+        """multi-agent 能否实际录入凭据并接入。"""
         if self.auth_kind == "oauth2":
             from connector_hub.oauth_providers import get_provider
             return get_provider(self.kind) is not None
         if self.auth_kind not in SUPPORTED_AUTH_KINDS:
             return False
-        # stdio 本地 MCP：BT mcp_client 原生支持，只要有启动命令即可接入
+        # stdio 本地 MCP：multi-agent mcp_client 原生支持，只要有启动命令即可接入
         if self.mcp_mode == "stdio":
             return bool(self.stdio_command)
         # gateway 模式需要已注册的进程内适配器才能真正调用

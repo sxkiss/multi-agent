@@ -1,6 +1,6 @@
 """浏览器会话接管助手。
 
-BT 是单用户，profile 固定为 "default"（可配置）。负责：
+multi-agent 是单用户，profile 固定为 "default"（可配置）。负责：
 - 解析/复用活跃 BrowserSession（带健康检查）
 - 会话状态（url / tabs）
 - 控制权交接（agent ↔ user）

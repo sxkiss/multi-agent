@@ -1,4 +1,4 @@
-"""bt P2/P3 优化项（2026-10-15）单元测试：
+"""multi-agent P2/P3 优化项（2026-10-15）单元测试：
 
 - P2-a 技能包：export_package / import_package
 - P2-b 技能呈现层：get_skill_presentation / _infer_category

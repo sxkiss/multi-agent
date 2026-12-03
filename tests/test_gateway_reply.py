@@ -1,7 +1,7 @@
 """通道回复链路与工作目录配置测试。
 
 覆盖：
-- _extract_sse_data 兼容 BT sse_pack 的裸文本/JSON/int 各种 data 格式；
+- _extract_sse_data 兼容 multi-agent sse_pack 的裸文本/JSON/int 各种 data 格式；
 - 通道配置支持 workspace 字段，发起对话时传给 chat_start；
 - 面板 config_fields 含 workspace，_norm_cfg 会剔除 workspace。
 """
@@ -14,7 +14,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 # ---------- SSE 解析 ----------
 
 def test_extract_sse_data_bare_text():
-    """BT sse_pack 对字符串 data 不 JSON 化，应解析为 message 事件。"""
+    """multi-agent sse_pack 对字符串 data 不 JSON 化，应解析为 message 事件。"""
     from platform_ext.gateway_processor import _extract_sse_data
 
     out = _extract_sse_data("id: 1\nevent: message\ndata: 你好世界\n\n")
@@ -23,7 +23,7 @@ def test_extract_sse_data_bare_text():
 
 
 def test_extract_sse_data_bare_text_unescapes_newline():
-    """BT sse_pack 把真实换行转成字面 \\n，解析时应还原成真实换行，
+    """multi-agent sse_pack 把真实换行转成字面 \\n，解析时应还原成真实换行，
     避免通道收到字面 '\\n' 两个字符而不换行（与前端 App.vue 行为对齐）。"""
     from platform_ext.gateway_processor import _extract_sse_data
 

@@ -1,4 +1,4 @@
-"""bt 优化项（2026-10-15）单元测试：
+"""multi-agent 优化项（2026-10-15）单元测试：
 
 - P0 InstallExpert：专家市场落地为 crew 成员（mock 网络，不真实请求）
 - P1 工具下发裁剪：CRITICAL_TOOLS / get_gated_tools / disclosure_mode

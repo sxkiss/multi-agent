@@ -1,7 +1,7 @@
 """browser_use —— 内置浏览器自动化工具。
 
 底层走 vendored octop_browser 的 CDP 引擎（真实 Chrome），支持导航、
-DOM 快照、点击、输入、截图、标签页等。BT 工具是同步的，这里用专用后台
+DOM 快照、点击、输入、截图、标签页等。multi-agent 工具是同步的，这里用专用后台
 事件循环跑 async browser_tool，避免与 FastAPI/agent 的 loop 冲突。
 
 配合 /browser 可视化面板（实时画面 + 鼠标键盘控制）。

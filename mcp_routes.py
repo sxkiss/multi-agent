@@ -1,7 +1,7 @@
 """
 Multi-agent MCP 服务器模块（唯一权威实现）。
 
-将 BT 工具集暴露为 MCP 远程服务器端点，复用主服务端口，提供标准 MCP HTTP/SSE 接口。
+将 multi-agent 工具集暴露为 MCP 远程服务器端点，复用主服务端口，提供标准 MCP HTTP/SSE 接口。
  合并自原 web_server 内联实现、web_server_mcp_patch.py 等重复代码，
 统一为单文件实现，保留超时保护与 per-request ContextVar 上下文隔离。
 

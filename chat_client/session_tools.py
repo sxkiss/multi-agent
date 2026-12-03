@@ -7,7 +7,7 @@
 - 上下文用量分解（context_breakdown）：估算系统提示/工具定义/历史/知识等各段占用
 - 会话导出（export）：把会话导出为 Markdown / JSON
 - 对话分支（fork）：从某条消息复制出一个新会话，原会话不变
-bt 此前均无这些能力。
+multi-agent 此前均无这些能力。
 """
 import json
 import os
@@ -107,7 +107,7 @@ def analyze_context(base_dir: str, session_id: str, *,
     static = {
         "system_prompt": _estimate_tokens(system_prompt),
         "tool_definitions": _estimate_tokens(tool_definitions),
-        "rules": 0,          # 护栏/规则注入（bt 目前极少，预留）
+        "rules": 0,          # 护栏/规则注入（multi-agent 目前极少，预留）
         "skills": _estimate_tokens(skills),
         "mcp": _estimate_tokens(mcp),
         "subagent_definitions": _estimate_tokens(subagent),

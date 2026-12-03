@@ -1,10 +1,10 @@
-"""从 WorkBuddy 连接器目录导入 443 个连接器到 BT catalog。
+"""从 WorkBuddy 连接器目录导入 443 个连接器到 multi-agent catalog。
 
 数据源（已解压到 /tmp/connectors-extracted/）：
 - .codebuddy-connector/connectors.json — 443 个连接器元数据
 - connectors/<id>/mcp.json           — 每个连接器的 MCP Server 配置
 
-本脚本将 WB 条目映射为 BT connector_hub/catalog.json 的 CatalogEntry 格式：
+本脚本将 WB 条目映射为 multi-agent connector_hub/catalog.json 的 CatalogEntry 格式：
 - kind = id
 - name.zh / name.en = name_zh / name_en
 - description.zh / .en = description_zh / description_en
@@ -128,7 +128,7 @@ def _clean_text(s: str | None, fallback: str = "") -> str:
 def _extract_env_vars(headers: dict[str, Any]) -> list[tuple[str, str]]:
     """从 mcp.json headers 中提取 ${VAR} 环境变量占位符。
 
-    返回 [(key, var_name), ...]，key 为 BT credential_fields 的键名（变量名小写化），
+    返回 [(key, var_name), ...]，key 为 multi-agent credential_fields 的键名（变量名小写化），
     var_name 为原始环境变量名（用于 label 展示）。
     """
     found: list[tuple[str, str]] = []
@@ -320,7 +320,7 @@ def _credential_fields(auth_kind: str, mcp: dict[str, Any] | None,
 
 
 def _to_catalog_entry(wb: dict[str, Any]) -> dict[str, Any]:
-    """将单条 WB 连接器映射为 BT catalog 条目。"""
+    """将单条 WB 连接器映射为 multi-agent catalog 条目。"""
     kind = wb.get("id", "")
     name_zh = _clean_text(wb.get("name_zh"), _clean_text(wb.get("name"), kind))
     name_en = _clean_text(wb.get("name_en"), _clean_text(wb.get("name"), kind))

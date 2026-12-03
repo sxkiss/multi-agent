@@ -5,13 +5,13 @@
 
 + `dispatcher.py` 的轻量版。
 
-bt 此前没有斜杠命令体系（全靠自然语言）。本模块提供：
+multi-agent 此前没有斜杠命令体系（全靠自然语言）。本模块提供：
 - 命令注册表：id/别名/分类/描述/参数提示
 - 解析：`/cmd arg1 arg2` → (command, args)
 - 分发：调用注册的 handler
 - 内置命令：/help /clear /model /tools /context /experts /skills /backup
 
-（bt 是单用户单实例，够用即可）。
+（multi-agent 是单用户单实例，够用即可）。
 """
 import logging
 from typing import Any, Callable

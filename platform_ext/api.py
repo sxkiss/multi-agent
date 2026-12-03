@@ -1,7 +1,7 @@
 """平台扩展 REST API —— /api/v2/{teams,channels,storage}/*
 
 所有路由挂在新前缀 /api/v2/* 下，与现有 /api/* 完全隔离，
-由 BT 全局 auth 中间件自动保护。
+由 multi-agent 全局 auth 中间件自动保护。
 
 端点：
   teams   : GET/POST /api/v2/teams, GET/PATCH/DELETE /api/v2/teams/{id}, GET /api/v2/teams/template

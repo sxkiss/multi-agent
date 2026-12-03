@@ -1,14 +1,14 @@
 """多平台 IM 通道桥。
 
-封装底层 IM 通道管理器，为 BT 提供统一的多平台通道注册/启停/状态管理，
-并把收到的消息桥接到 BT 现有 agent 对话体系。
+封装底层 IM 通道管理器，为 multi-agent 提供统一的多平台通道注册/启停/状态管理，
+并把收到的消息桥接到 multi-agent 现有 agent 对话体系。
 
 设计（不破坏现有 API）：
 - 所有路由走 /api/v2/gateway/* 前缀；
 - 配置存 config.json 的 platform_ext.gateway 段；
 - 平台 SDK 按需安装（vendor/octop-gateway），未装 SDK 的平台 start 时返回清晰错误；
-- BT 现有微信小程序/clawbot/869 通道逻辑原样保留，本模块只新增真实 IM 平台通道；
-- 通道消息经 gateway_processor 进入 BT 对话（session 形如 gw_<channel>_<subject>）。
+- multi-agent 现有微信小程序/clawbot/869 通道逻辑原样保留，本模块只新增真实 IM 平台通道；
+- 通道消息经 gateway_processor 进入 multi-agent 对话（session 形如 gw_<channel>_<subject>）。
 
 API：
   GET  /api/v2/gateway/channels  列出支持的平台通道与激活状态

@@ -12,7 +12,7 @@
 
 2) 思考文本清洗（strip_thinking）：
    模型可能把思考标签（`<thinking>` / `思考:` / ```` ```thinking ````）混进正文，
-   需剥离后再展示/落库。bt 此前散落在 agent.py 内处理，此处统一。
+   需剥离后再展示/落库。multi-agent 此前散落在 agent.py 内处理，此处统一。
 """
 import logging
 import re

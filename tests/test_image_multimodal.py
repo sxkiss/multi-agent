@@ -2,7 +2,7 @@
 """
 图片（多模态）链路测试（unittest）
 
-存在意义：上游实测支持 vision（模型 auto 能正确识别图片内容），但 BT 侧
+存在意义：上游实测支持 vision（模型 auto 能正确识别图片内容），但 multi-agent 侧
 有三条链路会把图片吃掉，导致"AG 看不见图"：
 
   1) chat_start 的 message 只收文本，图片根本没有入口

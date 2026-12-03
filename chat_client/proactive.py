@@ -5,13 +5,13 @@
 
 （picker.py 打分选片段 + scheduler.py 活跃时段+随机间隔 + service.py 推送）。
 
-bt 此前只有被动响应。本模块提供轻量主动关怀：
+multi-agent 此前只有被动响应。本模块提供轻量主动关怀：
 - 活跃时段：仅在配置的时间窗内触发（如 09:00-21:00）
 - 随机间隔：每次触发后按 [min,max] 随机等待，避免机械感
 - 回调推送：触发时调用注入的 push 回调（如发微信）
 - 开关：默认关闭（config.proactive_enabled），需显式开启
 
-设计取舍：用 EpisodePicker 按情绪/时间衰减从记忆里选片段；bt 简化为
+设计取舍：用 EpisodePicker 按情绪/时间衰减从记忆里选片段；multi-agent 简化为
 「按预设话题池随机选 + 回调推送」，够单用户场景用。
 """
 import logging

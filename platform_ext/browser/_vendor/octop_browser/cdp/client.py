@@ -9,10 +9,10 @@ from collections.abc import Callable
 from typing import Any, Protocol
 
 import websockets
-# [BT patch] websockets 12 兼容：ClientConnection → WebSocketClientProtocol
+# [multi-agent patch] websockets 12 兼容：ClientConnection → WebSocketClientProtocol
 try:
     from websockets.asyncio.client import ClientConnection  # websockets>=13
-except ImportError:  # websockets 12（BT 环境，f2 要求 <13）
+except ImportError:  # websockets 12（multi-agent 环境，f2 要求 <13）
     from websockets.client import WebSocketClientProtocol as ClientConnection
 
 from octop_browser.settings import settings as _settings

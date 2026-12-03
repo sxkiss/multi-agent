@@ -1,7 +1,7 @@
 """本地化补丁：为移植的 gateway 适配器提供最小依赖实现。
 
 原 adapter 引用了上游内部的 paths / cli_runner / cli_dirs /
-mail_servers / builder 等模块。BT 没有这些，这里提供最小本地实现：
+mail_servers / builder 等模块。multi-agent 没有这些，这里提供最小本地实现：
 - mail_servers：纯数据，直接移植
 - normalize_weknora_base_url：纯函数
 - cli_runner / cli_dirs：占位，调用时给出清晰错误（这些 adapter 需要外部 CLI 二进制）
@@ -167,7 +167,7 @@ def resolve_cli_config_key(creds: dict[str, Any]) -> str:
 
 
 def cleanup_creds_cli_dirs(kind: str, creds: dict[str, Any], *, keep=None) -> None:
-    return None  # 占位：BT 不维护 per-instance CLI 目录
+    return None  # 占位：multi-agent 不维护 per-instance CLI 目录
 
 
 def credential_fingerprint(*args: Any) -> str:
@@ -263,7 +263,7 @@ def locate_obsidian_binary() -> str:
     raise _ExternalCliRequired("obsidian-cli 二进制未安装")
 
 
-# PathLayout 占位（上游用它定位 CLI 实例目录；BT 不维护该目录）
+# PathLayout 占位（上游用它定位 CLI 实例目录；multi-agent 不维护该目录）
 class PathLayout:
     @classmethod
     def from_env(cls) -> "PathLayout":

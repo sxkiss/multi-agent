@@ -1,7 +1,7 @@
 """连接器 REST API —— /api/v2/connectors/*
 
 所有路由挂在新前缀 /api/v2/connectors/* 下，与现有 /api/* 完全隔离，
-并由 BT 全局 auth 中间件自动保护（auth.enabled 时）。
+并由 multi-agent 全局 auth 中间件自动保护（auth.enabled 时）。
 
 端点：
   GET    /api/v2/connectors/catalog              连接器目录（27 个）

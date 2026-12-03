@@ -1,4 +1,4 @@
-"""bt 真·实时增量会话端点 + 每实例独立工位（2026-11-11 续办）。
+"""multi-agent 真·实时增量会话端点 + 每实例独立工位（2026-11-11 续办）。
 
 语义（BOSS 逐轮校准后定稿）：
 - 以「大屏 SSE 连上那一刻」为界，只呈现此后真正新产生的事件；首屏不灌历史工单。
@@ -16,8 +16,8 @@
 Add-only：/api/console/{agents,events,stream} 三路由，boot.js + bridge.js 零改可用。
 增量源 = jobs/*.jsonl 文件尾部新增字节（chat_jobs.py:81 每事件 f.write 落盘），
 按连接时 (文件,字节偏移) 基线比较；不再按 timestamp / Date.now()-5 过滤，不全量重扫历史。
-复用 bt 既有鉴权口径（admin/service），不改 auth.py、不加白名单；
-EventSource/同步XHR/fetch 不能带 header，由前端 bt-token.js 附 ?token=。
+复用 multi-agent 既有鉴权口径（admin/service），不改 auth.py、不加白名单；
+EventSource/同步XHR/fetch 不能带 header，由前端 multi-agent-token.js 附 ?token=。
 """
 from __future__ import annotations
 

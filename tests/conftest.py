@@ -1,7 +1,7 @@
 """测试全局隔离。
 
 关键约束：metrics 是进程级单例，一旦被工具执行入口创建，落盘路径就固定了。
-若测试跑在项目目录下（WorkingDirectory=/home/sxkiss/bt），就会直接写进
+若测试跑在项目目录下（WorkingDirectory=/home/sxkiss/multi-agent），就会直接写进
 生产统计文件 metrics/tool_usage.json、metrics/skill_usage.json —— 这些文件
 承载的是「哪些工具/技能真被用过」的长期决策数据，被测试污染后就失去参考价值。
 

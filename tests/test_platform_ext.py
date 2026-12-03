@@ -1,4 +1,4 @@
-"""平台扩展层测试（/home/sxkiss/bt/platform_ext）。
+"""平台扩展层测试（/home/sxkiss/multi-agent/platform_ext）。
 
 覆盖：teams / channels / storage / cli。
 不触网、不依赖生产 config（用临时目录重定向）。
