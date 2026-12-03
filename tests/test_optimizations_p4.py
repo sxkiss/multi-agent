@@ -1,4 +1,4 @@
-"""bt P4 优化项（2026-10-15）单元测试：
+"""multi-agent P4 优化项（2026-10-15）单元测试：
 
 - P4-a 上下文用量分解：analyze_context
 - P4-b 会话导出：export_session

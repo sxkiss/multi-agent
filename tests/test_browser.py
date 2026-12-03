@@ -134,7 +134,7 @@ class TestTool:
         def fake_tool(action, profile, **kwargs):
             return ToolResult(
                 success=True,
-                content="/home/sxkiss/bt/workspace/outbound/screenshots/fake.png",
+                content="/home/sxkiss/multi-agent/workspace/outbound/screenshots/fake.png",
                 error=None,
                 metrics=ActionMetrics(action="screenshot", duration_ms=1,
                                       dom_nodes_scanned=0, estimated_tokens=0),

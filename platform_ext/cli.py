@@ -1,4 +1,4 @@
-"""薄 CLI —— 复用 BT 现有 HTTP API。
+"""薄 CLI —— 复用 multi-agent 现有 HTTP API。
 
 设计：不重写业务逻辑，只做 HTTP 客户端 + 少量本地命令，零新增依赖
 （仅标准库 urllib + argparse）。
@@ -14,7 +14,7 @@
     python -m platform_ext.cli ask "帮我看看磁盘占用"
 
 环境变量 / 参数：
-    --base-url  BT 服务地址（默认 http://127.0.0.1:9876）
+    --base-url  multi-agent 服务地址（默认 http://127.0.0.1:9876）
     --token     JWT（默认读 env BT_TOKEN 或 auth.json 的 admin key）
 """
 

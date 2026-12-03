@@ -5,7 +5,7 @@
 
 的轻量版。
 
-bt 此前入站图片只转 base64 传上游，**未落盘**——agent 无法用 Read 等工具
+multi-agent 此前入站图片只转 base64 传上游，**未落盘**——agent 无法用 Read 等工具
 二次处理（如 OCR、裁剪、存档）。本模块：
 
 - save_inbound_media(...)：把入站媒体落 `workspace/inbound/<session>/`

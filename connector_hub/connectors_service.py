@@ -3,11 +3,11 @@
 职责：
 1. 实例持久化（list/create/update/delete/test），存于 config.json 的
    connector_hub.connectors.instances 段（不引入数据库）。
-2. 凭据 Fernet 加密（复用 BT 已有的 cryptography 依赖）。
-3. 从实例生成 BT 兼容的 MCP server spec，写入 BT 的 mcp/config.json
-   （remote/gateway/internal 三模式分别处理），让 BT 既有 MCP 体系能用上。
+2. 凭据 Fernet 加密（复用 multi-agent 已有的 cryptography 依赖）。
+3. 从实例生成 multi-agent 兼容的 MCP server spec，写入 multi-agent 的 mcp/config.json
+   （remote/gateway/internal 三模式分别处理），让 multi-agent 既有 MCP 体系能用上。
 
-所有写操作都保持与 BT 现有 mcp/config.json 格式兼容，不破坏既有条目。
+所有写操作都保持与 multi-agent 现有 mcp/config.json 格式兼容，不破坏既有条目。
 """
 
 from __future__ import annotations
@@ -38,7 +38,7 @@ CONFIG_FILE = os.path.join(PROJECT_ROOT, "config.json")  # 兼容旧引用（oau
 MCP_CONFIG_FILE = os.path.join(PROJECT_ROOT, "mcp", "config.json")
 _FERNET_KEY_FILE = os.path.join(PROJECT_ROOT, "connector_hub", ".fernet_key")
 
-# 自托管 internal MCP 端点（BT /mcp 已暴露工具集，这里复用为主服务端口）
+# 自托管 internal MCP 端点（multi-agent /mcp 已暴露工具集，这里复用为主服务端口）
 # 实际 URL 在 generate_spec 时按 config 的 bind 端口拼接。
 
 
@@ -277,10 +277,10 @@ def _remote_url_for(kind: str, creds: dict[str, Any]) -> str | None:
 
 
 def generate_mcp_spec(instance: dict[str, Any]) -> dict[str, Any] | None:
-    """从连接器实例生成 BT mcp/config.json 的一个 mcpServers 条目。
+    """从连接器实例生成 multi-agent mcp/config.json 的一个 mcpServers 条目。
 
     返回 None 表示该实例当前无法生成 spec（如 OAuth2 未实现）。
-    结构对齐 BT mcp/config.json 的 {"type":"http","url":...} 格式。
+    结构对齐 multi-agent mcp/config.json 的 {"type":"http","url":...} 格式。
     """
     kind = instance["kind"]
     entry = get_catalog_entry(kind)
@@ -303,7 +303,7 @@ def generate_mcp_spec(instance: dict[str, Any]) -> dict[str, Any] | None:
         return spec
     if entry.mcp_mode == "stdio":
         # 本地 stdio MCP：直接把 command/args/env 写入 mcp/config.json，
-        # BT mcp_client 原生支持 stdio 连接。
+        # multi-agent mcp_client 原生支持 stdio 连接。
         command = getattr(entry, "stdio_command", "") or ""
         if not command:
             return None
@@ -349,7 +349,7 @@ def _server_name(instance: dict[str, Any]) -> str:
 
 
 def sync_to_mcp_config(dry_run: bool = False) -> dict[str, Any]:
-    """把 enabled 的连接器实例同步进 BT mcp/config.json。
+    """把 enabled 的连接器实例同步进 multi-agent mcp/config.json。
 
     只增删本桥管理的 chub__ 前缀条目，不动其它条目。
     返回 {added, removed, kept} 统计。

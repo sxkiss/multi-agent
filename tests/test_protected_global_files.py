@@ -2,7 +2,7 @@
 """保护全局敏感配置文件测试。
 
 背景：2026-10-20 会话 1792378349826 中 agent 误用 Write 工具把
-/home/sxkiss/bt/config.json 覆盖成 {"result": "工具调用失败，请重试"}。
+/home/sxkiss/multi-agent/config.json 覆盖成 {"result": "工具调用失败，请重试"}。
 
 修复：Write/Edit/Patch/LargeFileEdit(write/append/edit) 对项目根的
 config.json、auth.json、crew_agents.json、agents.json、scheduled_tasks.json
@@ -73,7 +73,7 @@ class ProtectedGlobalFileTest(unittest.TestCase):
     def test_patch_rejects_crew_agents(self):
         patch = (
             "*** Begin Patch\n"
-            "*** Update File: /home/sxkiss/bt/crew_agents.json\n"
+            "*** Update File: /home/sxkiss/multi-agent/crew_agents.json\n"
             "@@\n"
             '-  "departments": []\n'
             '+  "departments": [{"name":"x"}]\n'
@@ -93,19 +93,19 @@ class GuardRuleShellOverwriteTest(unittest.TestCase):
     def test_guard_rule_blocks_cat_overwrite_config(self):
         from chat_client.guard_rules import get_guard_rules
         rules = get_guard_rules(BASE_DIR)
-        blocked, rule = rules.scan('cat > /home/sxkiss/bt/config.json <<EOF\n{"a":1}\nEOF')
+        blocked, rule = rules.scan('cat > /home/sxkiss/multi-agent/config.json <<EOF\n{"a":1}\nEOF')
         self.assertTrue(blocked)
         self.assertEqual(rule["id"], "overwrite-global-config")
 
     def test_guard_rule_blocks_echo_overwrite_auth(self):
         from chat_client.guard_rules import get_guard_rules
         rules = get_guard_rules(BASE_DIR)
-        blocked, rule = rules.scan('echo x > /home/sxkiss/bt/auth.json')
+        blocked, rule = rules.scan('echo x > /home/sxkiss/multi-agent/auth.json')
         self.assertTrue(blocked)
         self.assertEqual(rule["id"], "overwrite-global-auth")
 
     def test_guard_rule_allows_normal_bash(self):
         from chat_client.guard_rules import get_guard_rules
         rules = get_guard_rules(BASE_DIR)
-        blocked, _ = rules.scan('ls -la /home/sxkiss/bt')
+        blocked, _ = rules.scan('ls -la /home/sxkiss/multi-agent')
         self.assertFalse(blocked)

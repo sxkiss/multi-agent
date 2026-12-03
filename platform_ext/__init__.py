@@ -1,7 +1,7 @@
 """平台扩展层（Platform Ext）—— 自包含命名空间。
 
 
-- teams    ：专家团队实体（持久化 roster + 模板），复用 BT 既有 AgentRegistry/RunCrew
+- teams    ：专家团队实体（持久化 roster + 模板），复用 multi-agent 既有 AgentRegistry/RunCrew
 - channels ：可插拔通道抽象（BaseChannel + 注册表 + WebSocket 通道）
 - storage  ：可插拔工作区后端（本地/文件系统/Docker），默认本地
 - cli      ：薄 CLI 入口（复用现有 HTTP API）
@@ -13,8 +13,8 @@ vendor 包（octop-gateway）随仓库携带在 vendor/ 下，
 
 设计约束（不破坏现有 API）：
 - 所有新增 HTTP 路由走 /api/v2/* 前缀；
-- 配置存 BT config.json 的 platform_ext 段（不引入数据库、不引入多用户）；
-- 鉴权复用 BT auth.py 的 JWT verify_token。
+- 配置存 multi-agent config.json 的 platform_ext 段（不引入数据库、不引入多用户）；
+- 鉴权复用 multi-agent auth.py 的 JWT verify_token。
 """
 
 from __future__ import annotations

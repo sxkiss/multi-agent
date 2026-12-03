@@ -2,7 +2,7 @@
 executor_summary module
 Provides summarize_with_executor function for group brief skill.
 
-实现：调用 BT 本地网关（config.json 的 api_base_url / api_key / default_model）
+实现：调用 multi-agent 本地网关（config.json 的 api_base_url / api_key / default_model）
 做一次 chat completion，产出结构化中文群聊摘要。失败时返回 ok=False。
 """
 import json
@@ -14,7 +14,7 @@ import requests
 
 logger = logging.getLogger(__name__)
 
-CONFIG_PATH = os.environ.get("BT_CONFIG_PATH", "/home/sxkiss/bt/config.json")
+CONFIG_PATH = os.environ.get("BT_CONFIG_PATH", "/home/sxkiss/multi-agent/config.json")
 
 
 def _load_llm_conf() -> dict[str, str]:

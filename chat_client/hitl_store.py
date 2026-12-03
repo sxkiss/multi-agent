@@ -5,7 +5,7 @@
 
 + `store.py` 的轻量版。
 
-bt 此前只有「会话级档位开关」（set_session_hitl），没有**审批闭环**——
+multi-agent 此前只有「会话级档位开关」（set_session_hitl），没有**审批闭环**——
 高风险工具被拦截后无法「暂停-等待-批准-继续」。本模块提供：
 
 - 创建审批请求（pending）：含 session/tool/args/摘要/过期时间

@@ -3,7 +3,7 @@
 @auto-doc: Update header and folder INDEX.md when this file changes
 
 P5（2026-10-15，boss 反馈「不像成熟产品那样自动发现技能和专家」）：
-bt 此前专家只能通过外部市场手动查询（ExpertMarket → GetExpertPrompt），
+multi-agent 此前专家只能通过外部市场手动查询（ExpertMarket → GetExpertPrompt），
 没有本地专家库、不自动发现、不注入系统提示。
 
 扫描**多个 root**，内置 + 市场缓存都自动发现：

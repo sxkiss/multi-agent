@@ -1,13 +1,13 @@
 """Webhook IM 通道（作为 octop-gateway 的一个自定义 BaseChannel）。
 
-把 webhook-api（一个独立的 IM 消息平台）接入 BT 的统一 gateway 通讯器体系，
+把 webhook-api（一个独立的 IM 消息平台）接入 multi-agent 的统一 gateway 通讯器体系，
 从而和微信/飞书/Telegram 等一样：在「通讯器」前端面板配置 base_url / api_key /
 name，并可启停、可自动启动、配置存 platform_ext.gateway.webhook。
 
 数据流（与 SDK 其它 channel 完全一致的桥接路径）：
   收：start() 起 httpx 轮询任务 → GET /webhook/outbound?name=&direction=inbound&since=
       → parse_inbound() 归一化 → self.enqueue() → ChannelManager worker
-      → gateway_processor → BT agent 对话
+      → gateway_processor → multi-agent agent 对话
   发：agent 回复 → _send_text/_send_media → POST /webhook/outbound/{name}
       （媒体走 multipart 的 media 字段），供 webhook 订阅方消费。
 

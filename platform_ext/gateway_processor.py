@@ -1,6 +1,6 @@
-"""多平台 IM 通道 → BT 对话桥接（MessageProcessor）。
+"""多平台 IM 通道 → multi-agent 对话桥接（MessageProcessor）。
 
-把通道收到的 InboundMessage 桥接到 BT 现有 agent 对话体系：
+把通道收到的 InboundMessage 桥接到 multi-agent 现有 agent 对话体系：
 
 - 用 channel_subject.subject_id 生成稳定 session_id（gw_<channel_type>_<subject>）；
 - 连续对话：若该会话已有任务在运行，先取消，再发起新消息（避免任务排队堆积）；
@@ -8,7 +8,7 @@
 - 异步迭代 agent_main.chat_events 读取流式回复；
 - 把文本增量 yield 成 MessageEvent.delta，结束时 completed()。
 
-这样通道消息能真正进入 BT 的对话/记忆/工具体系，实现"对话绑定"。
+这样通道消息能真正进入 multi-agent 的对话/记忆/工具体系，实现"对话绑定"。
 """
 
 from __future__ import annotations
@@ -33,7 +33,7 @@ def _safe_session_component(value: str) -> str:
 
 
 def session_id_for(channel_type: str, subject_id: str) -> str:
-    """生成稳定的 BT 会话 ID：gw_<channel_type>_<subject>。"""
+    """生成稳定的 multi-agent 会话 ID：gw_<channel_type>_<subject>。"""
     return f"gw_{_safe_session_component(channel_type)}_{_safe_session_component(subject_id)}"
 
 
@@ -354,7 +354,7 @@ async def _materialize_file_blocks(parts: list[Any], session_id: str) -> list[di
 def _parse_sse_data(data_payload: str) -> Any:
     """解析 chat_events SSE 的 data 行（JSON 字符串）。
 
-    BT 的 sse_pack 对字符串 data 直接输出裸文本（``data: <text>``，不 JSON 化），
+    multi-agent 的 sse_pack 对字符串 data 直接输出裸文本（``data: <text>``，不 JSON 化），
     对非字符串 data 才输出 JSON（``data: <json>``）。这里只做纯 JSON 解析：
 
     - JSON 可解析 → 返回解析后的值（dict / list / int / str）
@@ -391,9 +391,9 @@ def _extract_sse_data(sse) -> dict[str, Any]:
                 data_line = line[5:].strip()
     parsed = _parse_sse_data(data_line)
     if parsed is None:
-        # 裸文本：BT sse_pack 把真实换行转成字面 \n（data 行不能含裸换行），
+        # 裸文本：multi-agent sse_pack 把真实换行转成字面 \n（data 行不能含裸换行），
         # 这里还原成真实换行，避免通道收到字面 \n 两个字符而不换行。
-        # 与 BT 前端 App.vue 的 .replace(/\\n/g, '\n') 行为对齐。
+        # 与 multi-agent 前端 App.vue 的 .replace(/\\n/g, '\n') 行为对齐。
         parsed = {"content": data_line.replace("\\n", "\n")}
     elif not isinstance(parsed, dict):
         # data 行是纯数字/列表（如序列号等），防御性包装成消息内容
@@ -467,7 +467,7 @@ def _channel_template(gateway, channel_type: str, channel_id: str = "") -> str:
 def _channel_mode(gateway, channel_type: str, channel_id: str = "", default: str = "single") -> str:
     """读取该通道实例配置的对话模式（single/group/claude 等，可选）。
 
-    通道对话默认走 BT 单 Agent（single）；如需集团编排或 Claude CLI，
+    通道对话默认走 multi-agent 单 Agent（single）；如需集团编排或 Claude CLI，
     可在通道配置里设 mode 字段（面板保存配置时写入）。
     """
     return _channel_cfg_value(gateway, channel_type, channel_id, "mode") or default
@@ -584,7 +584,7 @@ def make_processor(agent_main=None, chat_jobs=None, gateway=None):
         except Exception:  # noqa: BLE001
             logger.debug("[gw-proc] 注册出站路由失败 sid=%s", sid, exc_info=True)
 
-        # 启动后台对话任务（复用 BT 现有 agent 体系）
+        # 启动后台对话任务（复用 multi-agent 现有 agent 体系）
         start_params: dict[str, Any] = {
             "session_id": sid,
             "message": outbound_message,

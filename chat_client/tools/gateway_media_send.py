@@ -4,7 +4,7 @@
 @position: Tools layer — 统一出站媒体发送（覆盖 clawbot / gateway 所有通道）
 @auto-doc: Update header and folder INDEX.md when this file changes
 
-定位：这是 BT 的**统一媒体发送工具**。模型生成/找到媒体文件后，显式调用本工具
+定位：这是 multi-agent 的**统一媒体发送工具**。模型生成/找到媒体文件后，显式调用本工具
 将文件投递到当前对话所在的 IM 通道（微信/Telegram/QQ/飞书/钉钉/企微/元宝/小一/MQTT/Discord）。
 
 为什么不是自动推：模型截图/生图后，内部产物（AI 自己分析用的截图）和
@@ -23,7 +23,7 @@
 
 路径解析：
 - 绝对路径直接读
-- 相对路径按 workspace 目录解析（与 BT 其他工具一致）
+- 相对路径按 workspace 目录解析（与 multi-agent 其他工具一致）
 
 媒体类型推断：
 - 按文件扩展名自动识别 image/video/audio/file

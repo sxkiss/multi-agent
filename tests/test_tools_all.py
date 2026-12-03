@@ -1,4 +1,4 @@
-"""bt 工具单测全覆盖（2026-10-23）。
+"""multi-agent 工具单测全覆盖（2026-10-23）。
 
 运行：python -m pytest tests/test_tools_all.py -q
 """

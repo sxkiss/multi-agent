@@ -1,11 +1,11 @@
 """可插拔工作区后端。
 
-BT 现有会话/文件直接写本地文件系统（sessions/ + workspace/）。
+multi-agent 现有会话/文件直接写本地文件系统（sessions/ + workspace/）。
 本模块引入一个轻量后端抽象：默认「本地」后端，行为与现状一致；
 同时提供「文件系统(自定义根)」与「Docker 沙箱」两个额外后端类型，
 用于隔离 Agent 文件访问。
 
-不改变 BT 现有默认行为：未配置任何后端时，读写全部落到默认本地根目录。
+不改变 multi-agent 现有默认行为：未配置任何后端时，读写全部落到默认本地根目录。
 """
 
 from __future__ import annotations

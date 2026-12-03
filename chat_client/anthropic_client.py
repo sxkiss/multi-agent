@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Anthropic Messages API 适配层。
 
-把 BT 主循环认识的 OpenAI chat 风格 messages / tools 转换成 Anthropic
+把 multi-agent 主循环认识的 OpenAI chat 风格 messages / tools 转换成 Anthropic
 Messages API（/v1/messages）请求体，并把流式事件翻译回 chat.delta 形状
 （choices / usage / tool_calls），使主循环零改动即可跑通。
 

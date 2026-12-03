@@ -2,7 +2,7 @@
 
 合并 env / harness / record_replay / uninstall / stream 五组路由。
 所有路由挂在新前缀 /api/v2/browser/* 下，与现有 /api/* 完全隔离，
-由 BT 全局 auth 中间件自动保护（WS 端点用 ?token= 校验）。
+由 multi-agent 全局 auth 中间件自动保护（WS 端点用 ?token= 校验）。
 
 FastAPI 0.141 的嵌套 include_router 不再自动叠加 prefix，因此这里
 统一为每个子 router 显式设置 prefix="/api/v2"，再导出 subrouters。
