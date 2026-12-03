@@ -100,6 +100,37 @@ def test_channel_workspace_reads_config():
     assert _channel_workspace(gw, "weixin") == "/data/ws"
 
 
+def test_channel_workspace_per_instance_no_crosstalk():
+    """每个实例独立配置：同 kind 的两个实例各读各的 workspace，不串用。"""
+    from platform_ext import gateway as gwmod
+    from platform_ext.gateway_processor import _channel_workspace
+
+    instances = [
+        {"instance_id": "weixin_a", "kind": "weixin", "workspace": "/ws/A"},
+        {"instance_id": "weixin_b", "kind": "weixin", "workspace": "/ws/B"},
+    ]
+    top = {"weixin": {"configured": True, "workspace": "/top/weixin"}, "instances": instances}
+
+    class _GW(_FakeGateway):
+        _instance_cfg_for_channel = staticmethod(gwmod._instance_cfg_for_channel)
+
+    fgw = _GW(top)
+    orig_find, orig_map = gwmod._find_instance, dict(gwmod._manager_instances)
+    gwmod._find_instance = lambda iid: next(
+        (i for i in instances if i["instance_id"] == iid), None)
+    gwmod._manager_instances.clear()
+    gwmod._manager_instances.update({"cid_a": "weixin_a", "cid_b": "weixin_b"})
+    try:
+        assert _channel_workspace(fgw, "weixin", "cid_a") == "/ws/A"
+        assert _channel_workspace(fgw, "weixin", "cid_b") == "/ws/B"
+        # 未映射的 channel_id 回退顶层（兼容老配置 / 未启动通道）
+        assert _channel_workspace(fgw, "weixin", "unknown") == "/top/weixin"
+    finally:
+        gwmod._find_instance = orig_find
+        gwmod._manager_instances.clear()
+        gwmod._manager_instances.update(orig_map)
+
+
 def test_norm_cfg_strips_workspace():
     from platform_ext.gateway import _norm_cfg
 

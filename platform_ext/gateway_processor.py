@@ -432,42 +432,54 @@ def _wait_tasks_stopped(web_server, sid: str, timeout: float = 5.0) -> None:
         logger.warning("[gw-proc] 等待任务停止超时/失败: %s", e)
 
 
-def _channel_template(gateway, channel_type: str) -> str:
-    """读取该通道配置的 template（可选）。"""
-    try:
-        cfg = gateway._gateway_cfg()
-        return str((cfg.get(channel_type, {}) or {}).get("template", "") or "").strip()
-    except Exception:  # noqa: BLE001
-        return ""
+def _channel_cfg_value(gateway, channel_type: str, channel_id: str, key: str) -> str:
+    """读取某条通道实例的单项配置（template / mode / workspace）。
 
+    每个实例是**独立配置**：先用 ``message.channel_id`` 反查它所属实例，读该
+    实例自己的值；实例未启动/查不到时，回退到按 channel_type 存的顶层扁平键
+    （兼容未迁移的老配置）。绝不让同类通道的不同实例共用同一份配置。
 
-def _channel_mode(gateway, channel_type: str, default: str = "single") -> str:
-    """读取该通道配置的对话模式（single/group/claude 等，可选）。
-
-    通道对话默认走 BT 单 Agent（single）；如需集团编排或 Claude CLI，
-    可在通道配置里设 mode 字段（面板保存配置时写入）。
+    ``_instance_cfg_for_channel`` 是新增解析器，测试用 FakeGateway 可能没有，
+    故用 getattr 保护；缺失时自然走顶层回退。
     """
+    # 1. 优先：当前 channel_id 对应的实例自身配置
     try:
-        cfg = gateway._gateway_cfg()
-        val = str((cfg.get(channel_type, {}) or {}).get("mode", "") or "").strip()
+        resolver = getattr(gateway, "_instance_cfg_for_channel", None)
+        inst_cfg = resolver(channel_id) if callable(resolver) else {}
+        val = str((inst_cfg or {}).get(key, "") or "").strip()
         if val:
             return val
     except Exception:  # noqa: BLE001
         pass
-    return default
-
-
-def _channel_workspace(gateway, channel_type: str) -> str:
-    """读取该通道配置的默认工作目录（可选）。
-
-    面板可在每通道配置里设 workspace 字段；发起对话时传给 chat_start，
-    让该通道的 agent 以指定目录为默认 cwd。留空则回退 BT 全局默认。
-    """
+    # 2. 回退：按 channel_type 的顶层扁平键（老配置兼容）
     try:
         cfg = gateway._gateway_cfg()
-        return str((cfg.get(channel_type, {}) or {}).get("workspace", "") or "").strip()
+        return str((cfg.get(channel_type, {}) or {}).get(key, "") or "").strip()
     except Exception:  # noqa: BLE001
         return ""
+
+
+def _channel_template(gateway, channel_type: str, channel_id: str = "") -> str:
+    """读取该通道实例配置的 template（可选）。"""
+    return _channel_cfg_value(gateway, channel_type, channel_id, "template")
+
+
+def _channel_mode(gateway, channel_type: str, channel_id: str = "", default: str = "single") -> str:
+    """读取该通道实例配置的对话模式（single/group/claude 等，可选）。
+
+    通道对话默认走 BT 单 Agent（single）；如需集团编排或 Claude CLI，
+    可在通道配置里设 mode 字段（面板保存配置时写入）。
+    """
+    return _channel_cfg_value(gateway, channel_type, channel_id, "mode") or default
+
+
+def _channel_workspace(gateway, channel_type: str, channel_id: str = "") -> str:
+    """读取该通道实例配置的默认工作目录（可选）。
+
+    面板可在每个实例配置里设 workspace 字段；发起对话时传给 chat_start，
+    让该实例的 agent 以指定目录为默认 cwd。实例没设则回退顶层/全局默认。
+    """
+    return _channel_cfg_value(gateway, channel_type, channel_id, "workspace")
 
 
 def make_processor(agent_main=None, chat_jobs=None, gateway=None):
@@ -517,6 +529,7 @@ def make_processor(agent_main=None, chat_jobs=None, gateway=None):
             return
 
         channel_type = str(getattr(message, "channel_type", "") or "unknown")
+        channel_id = str(getattr(message, "channel_id", "") or "")
         subject = getattr(message, "channel_subject", None)
         subject_id = getattr(subject, "subject_id", None) or "anon"
         sid = session_id_for(channel_type, subject_id)
@@ -553,9 +566,11 @@ def make_processor(agent_main=None, chat_jobs=None, gateway=None):
         workspace = ""
         gw = _get_gateway()
         if gw is not None:
-            tpl = _channel_template(gw, channel_type)
-            mode = _channel_mode(gw, channel_type, default="single")
-            workspace = _channel_workspace(gw, channel_type)
+            # 按本条消息的 channel_id 精确定位实例，读该实例自己的配置；
+            # 不同实例（即使同 kind）各自独立，互不串用。
+            tpl = _channel_template(gw, channel_type, channel_id)
+            mode = _channel_mode(gw, channel_type, channel_id, default="single")
+            workspace = _channel_workspace(gw, channel_type, channel_id)
 
         # 注册出站路由：记录 (channel, subject)，供长任务子代理回灌时主动回推。
         # 这里用 message.channel_id 精确定位通道实例（同类通道可能有多个实例）。
