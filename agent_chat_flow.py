@@ -363,35 +363,33 @@ class ChatFlowMixin:
             last_id = -1
 
         sent_end = False
-        idle_ticks = 0  # 空闲 tick 计数，用于 SSE keepalive，防止客户端 sock_read 超时断开
-        # P2-38: SSE 超时可配置，默认 30min（原 900s=15min 对长任务不够）
+        idle_ticks = 0  # keepalive tick 计数（0.15s/tick）
+        # SSE 空闲超时（默认 30min）：连续无新事件才计时，有事件即重置
         max_idle_seconds = int(os.environ.get("SSE_IDLE_TIMEOUT", "1800"))
         idle_start = asyncio.get_event_loop().time()
-        # P1-75: message_end 后继续挂一小段时间（默认 10s），让后台任务结果
-        # 有机会通过孤儿回调/notify_done 注入到同一个 job，前端能一次性收到。
+        # message_end 后多挂一小段时间（默认 10s），等孤儿回调结果注入同一 job
         _ORPHAN_APPEND_WINDOW = float(os.environ.get("AI_AGENT_ORPHAN_APPEND_WINDOW", "10"))
         _post_end_deadline = None
         while True:
             pending, status = job.snapshot_from(last_id, drop)
+            if pending:
+                # 有新事件即重置空闲计时：任务活跃时永不超时
+                idle_start = asyncio.get_event_loop().time()
             for e in pending:
                 yield self.sse_pack(event=e["event"], id=e["id"], data=e["data"])
                 last_id = e["id"]
                 if e["event"] == "message_end":
                     sent_end = True
-                    # 记录 message_end 到达时间，后续窗口期以此时为基准
                     _post_end_deadline = asyncio.get_event_loop().time() + _ORPHAN_APPEND_WINDOW
-            # 判断是否退出：job 已结束 且 无新事件 且 过了追加窗口
+            # 退出条件：job 已结束 且 无新事件 且 过了追加窗口
             if status != "running" and not pending:
                 if _post_end_deadline is None:
-                    # 续传场景：last_id 已越过 message_end，本轮不会再看到该事件，
-                    # 窗口计时永远无法启动。若不在此直接退出，循环会一直挂到
-                    # max_idle_seconds（900s）才超时——表现为"续传后客户端卡死"。
+                    # 续传场景：last_id 已越过 message_end，窗口计时无法启动，直接退出
                     break
                 if asyncio.get_event_loop().time() >= _post_end_deadline:
                     break
             await asyncio.sleep(0.15)
-            # 空闲 keepalive：任务运行中但暂时无新事件（模型思考/工具执行中），
-            # 每 ~10s 发一条 SSE 注释行维持连接，避免客户端 aiohttp sock_read 超时断开
+            # 空闲 keepalive：无事件时每 ~10s 发一条注释行，防客户端 sock_read 超时
             idle_ticks += 1
             if not pending and idle_ticks >= 66:  # 0.15s * 66 ≈ 10s
                 elapsed = asyncio.get_event_loop().time() - idle_start
