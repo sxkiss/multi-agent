@@ -102,7 +102,7 @@
   'use strict';
   var $ = function (s) { return document.querySelector(s); };
   var API = '/api/v2/browser';
-  var ws = null, connected = false, recordingId = null;
+  var ws = null, connected = false, recordingId = null, manuallyClosed = false;
   var token = '';
   try { token = localStorage.getItem('bt_agent_token') || ''; } catch (e) {}
 
@@ -129,7 +129,8 @@
   }
 
   function connect() {
-    if (ws) { try { ws.close(); } catch (e) {} }
+    if (ws) { manuallyClosed = true; try { ws.close(); } catch (e) {} } 
+    manuallyClosed = false;
     setStatus('连接中…', 'connecting');
     var base = location.protocol === 'https:' ? 'wss://' : 'ws://';
     var url = base + location.host + '/api/v2/browser-stream/ws';
@@ -137,9 +138,21 @@
     ws = new WebSocket(url);
     ws.onopen = function () {
       connected = true; setStatus('已连接', 'on');
-      ws.send(JSON.stringify({ type: 'start', url: '', width: 1280, height: 800, session_id: 'default' }));
+      ws.send(JSON.stringify({ type: 'start', url: '', width: 960, height: 600, session_id: 'default' }));
     };
-    ws.onclose = function () { connected = false; setStatus('已断开', 'off'); };
+    // 断线自动重连（指数退避，上限 15s）
+    var reconnectDelay = 1000;
+    function scheduleReconnect() {
+      if (manuallyClosed) return;
+      setTimeout(function () {
+        if (!connected) { connect(); }
+      }, reconnectDelay);
+      reconnectDelay = Math.min(reconnectDelay * 1.5, 15000);
+    }
+    ws.onclose = function () {
+      connected = false; setStatus('已断开', 'off');
+      scheduleReconnect();
+    };
     ws.onerror = function () { setStatus('连接错误', 'off'); };
     ws.onmessage = function (ev) {
       var msg; try { msg = JSON.parse(ev.data); } catch (e) { return; }
@@ -203,6 +216,7 @@
   $('#newTabBtn').onclick = function () { send({ type: 'tab_new' }); };
   $('#sidebarToggle').onclick = function () { $('#sidebar').classList.toggle('visible'); };
   $('#closeBtn').onclick = async function () {
+    manuallyClosed = true;
     if (ws) { try { ws.send(JSON.stringify({ type: 'stop' })); ws.close(); } catch (e) {} }
     await api('/close', { method: 'POST' });
     setStatus('已关闭', 'off');
@@ -214,8 +228,8 @@
   function pos(e) {
     var r = screen.getBoundingClientRect();
     return {
-      x: Math.round((e.clientX - r.left) / r.width * 1280),
-      y: Math.round((e.clientY - r.top) / r.height * 800)
+      x: Math.round((e.clientX - r.left) / r.width * 960),
+      y: Math.round((e.clientY - r.top) / r.height * 600)
     };
   }
   var mouseDown = false;

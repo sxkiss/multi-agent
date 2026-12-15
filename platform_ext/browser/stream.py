@@ -31,6 +31,7 @@ import asyncio
 import contextlib
 import json
 import logging
+import time
 from typing import Any
 
 from fastapi import APIRouter, Query, WebSocket, WebSocketDisconnect
@@ -50,6 +51,16 @@ router = APIRouter()
 
 _FRAME_INTERVAL_S = 0.25  # ~4 fps
 
+# 画面流三档自适应：(宽, 高, JPEG质量, 帧率上限)
+_STREAM_TIERS = [
+    (960, 600, 65, 4.0),   # 高清
+    (800, 500, 55, 2.5),   # 标准
+    (640, 400, 45, 1.5),   # 省流
+]
+_FRAME_SLOW_FACTOR = 2.5   # 帧发送耗时 > interval×此值 → 降档
+_FRAME_FAST_FACTOR = 0.35  # 帧发送耗时 < interval×此值 → 计快帧
+_FRAME_FAST_STREAK_N = 4   # 连续快帧次数达此值 → 升档（防抖）
+
 
 def _normalize_nav_url(raw: str) -> str:
     t = (raw or "").strip()
@@ -60,14 +71,17 @@ def _normalize_nav_url(raw: str) -> str:
     return f"https://{t}"
 
 
-async def _capture_jpeg(sess: Any) -> str | None:
+async def _capture_jpeg(sess: Any, quality: int = 65, *, width: int = 0, height: int = 0) -> str | None:
     try:
         if not getattr(sess._internal, "_connected", False):  # noqa: SLF001
             return None
+        params: dict[str, Any] = {"format": "jpeg", "quality": quality}
+        if width > 0 and height > 0:
+            params["clip"] = {"x": 0, "y": 0, "width": width, "height": height, "scale": 1}
         result = await asyncio.wait_for(
             sess._internal.client.send(  # noqa: SLF001
                 "Page.captureScreenshot",
-                {"format": "jpeg", "quality": 80},
+                params,
             ),
             timeout=1.5,
         )
@@ -104,12 +118,35 @@ async def _send_session_snapshot(send_json: Any, profile: str, *, sess: Any | No
 async def _stream_loop(send_json: Any, is_connected: Any, sess: Any, profile: str) -> None:
     await send_json({"type": "status", "status": "browser_started"})
     await send_json({"type": "status", "status": "streaming"})
+    # 三档自适应：发送慢 → 降档，连续快发送 → 升档
+    tier_idx = 0
+    vw, vh, quality, fps_cap = _STREAM_TIERS[tier_idx]
+    interval = 1.0 / fps_cap
+    fast_streak = 0
     while is_connected():
         await _send_session_snapshot(send_json, profile, sess=sess)
-        frame = await _capture_jpeg(sess)
+        frame = await _capture_jpeg(sess, quality, width=vw, height=vh)
+        # 用帧发送耗时（非截图耗时）判定网速：大帧超过 websockets 32KB
+        # 写缓冲时 send 阻塞等排空，耗时真实反映外网接收速度。
+        send_started = time.monotonic()
         if frame:
             await send_json({"type": "frame", "data": frame})
-        await asyncio.sleep(_FRAME_INTERVAL_S)
+        send_elapsed = time.monotonic() - send_started
+        if send_elapsed > interval * _FRAME_SLOW_FACTOR and tier_idx < len(_STREAM_TIERS) - 1:
+            tier_idx += 1
+            vw, vh, quality, fps_cap = _STREAM_TIERS[tier_idx]
+            interval = 1.0 / fps_cap
+            fast_streak = 0
+        elif send_elapsed < interval * _FRAME_FAST_FACTOR:
+            fast_streak += 1
+            if fast_streak >= _FRAME_FAST_STREAK_N and tier_idx > 0:
+                tier_idx -= 1
+                vw, vh, quality, fps_cap = _STREAM_TIERS[tier_idx]
+                interval = 1.0 / fps_cap
+                fast_streak = 0
+        else:
+            fast_streak = 0
+        await asyncio.sleep(max(interval, _FRAME_INTERVAL_MIN_S))
 
 
 _CDP_BUTTON_MASK = {"left": 1, "right": 2, "middle": 4, "none": 0}
@@ -236,8 +273,8 @@ def _verify_ws_token(token: str) -> bool:
 async def browser_stream_ws(
     websocket: WebSocket,
     token: str | None = Query(default=None),
-    width: int = Query(default=1280),
-    height: int = Query(default=800),
+    width: int = Query(default=_STREAM_TIERS[0][0]),
+    height: int = Query(default=_STREAM_TIERS[0][1]),
 ) -> None:
     # 强制校验 JWT：免鉴权页面 ≠ 免鉴权数据流。
     # 未带 token 或 token 无效一律拒绝（页面 JS 会从 localStorage 取
