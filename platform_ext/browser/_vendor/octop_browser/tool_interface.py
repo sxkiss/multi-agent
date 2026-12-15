@@ -39,6 +39,7 @@ _KNOWN_ACTIONS = frozenset(
         "close_tab",
         "list_tabs",
         "close_session",
+        "upload_file",
     ]
 )
 

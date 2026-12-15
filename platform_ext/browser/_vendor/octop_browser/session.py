@@ -497,6 +497,141 @@ class BrowserSession(HooksMixin):
         await self._record(result)
         return result
 
+    async def upload_file(
+        self,
+        paths: str | list[str],
+        ref: str | None = None,
+        selector: str | None = None,
+    ) -> ToolResult:
+        """Set files on a file input (<input type=file>) via CDP.
+
+        Uses DOM.setFileInputFiles so no OS-level chooser dialog is needed.
+        ``paths`` may be a single absolute path or a list of paths.
+        Target the input by ``ref`` (from dom_tree) or CSS ``selector``.
+        """
+        import os as _os
+
+        start = time.monotonic()
+        await self._fire(
+            "before_action",
+            {"action": "upload_file", "params": {"ref": ref, "selector": selector}},
+        )
+        if isinstance(paths, str):
+            paths = [paths]
+        missing = [p for p in paths if not _os.path.isfile(p)]
+        if missing:
+            result = ToolResult(
+                success=False,
+                content="",
+                error=f"File(s) not found: {missing}",
+                metrics=ActionMetrics(
+                    action="upload_file",
+                    duration_ms=int((time.monotonic() - start) * 1000),
+                    dom_nodes_scanned=0,
+                    estimated_tokens=0,
+                ),
+            )
+            await self._record(result)
+            return result
+
+        try:
+            client = self._internal.client
+            node_id: int | None = None
+            if ref is not None:
+                node_id = self._internal.ref_cache.lookup(ref)
+                if node_id is None:
+                    raise CDPSessionError(
+                        f"Ref '{ref}' not found. Call dom_tree() first."
+                    )
+            elif selector is not None:
+                doc = await client.send("DOM.getDocument", {"depth": 0})
+                root_id = doc["root"]["nodeId"]
+                result_q = await client.send(
+                    "DOM.querySelector", {"nodeId": root_id, "selector": selector}
+                )
+                node_id = result_q.get("nodeId", 0)
+                if not node_id:
+                    raise CDPSessionError(
+                        f"Selector '{selector}' matched no elements."
+                    )
+            else:
+                # No explicit target: fall back to the first visible file input
+                expr = (
+                    "(() => { const els = [...document.querySelectorAll("
+                    "'input[type=file]')].filter(i => i.offsetParent !== null ||"
+                    " i.closest('label, form, .semi-upload, [role=button]'));"
+                    " return els.length ? els[0].id || els[0].name || 'input' : null; })()"
+                )
+                info = await client.send(
+                    "Runtime.evaluate", {"expression": expr, "returnByValue": True}
+                )
+                if not info.get("result", {}).get("value"):
+                    raise CDPSessionError(
+                        "No visible <input type=file> found on the page."
+                    )
+                marker = info["result"]["value"]
+                doc = await client.send("DOM.getDocument", {"depth": 0})
+                root_id = doc["root"]["nodeId"]
+                result_q = await client.send(
+                    "DOM.querySelector",
+                    {"nodeId": root_id, "selector": f"input[type=file]#{marker}"},
+                )
+                node_id = result_q.get("nodeId", 0)
+                if not node_id:
+                    # id-less inputs: grab the first file input node via querySelectorAll order
+                    result_q2 = await client.send(
+                        "DOM.querySelector",
+                        {"nodeId": root_id, "selector": "input[type=file]"},
+                    )
+                    node_id = result_q2.get("nodeId", 0)
+
+            if not node_id:
+                raise CDPSessionError("Could not resolve a file input node.")
+
+            await client.send(
+                "DOM.setFileInputFiles",
+                {"files": [_os.path.abspath(p) for p in paths], "nodeId": node_id},
+            )
+            result = ToolResult(
+                success=True,
+                content=(
+                    f"Set {len(paths)} file(s) on file input "
+                    f"(nodeId={node_id}): {paths}"
+                ),
+                metrics=ActionMetrics(
+                    action="upload_file",
+                    duration_ms=int((time.monotonic() - start) * 1000),
+                    dom_nodes_scanned=0,
+                    estimated_tokens=0,
+                ),
+            )
+        except ValueError as exc:
+            result = ToolResult(
+                success=False,
+                content="",
+                error=str(exc),
+                metrics=ActionMetrics(
+                    action="upload_file",
+                    duration_ms=int((time.monotonic() - start) * 1000),
+                    dom_nodes_scanned=0,
+                    estimated_tokens=0,
+                ),
+            )
+        except Exception as exc:  # pylint: disable=broad-except
+            result = ToolResult(
+                success=False,
+                content="",
+                error=str(exc),
+                metrics=ActionMetrics(
+                    action="upload_file",
+                    duration_ms=int((time.monotonic() - start) * 1000),
+                    dom_nodes_scanned=0,
+                    estimated_tokens=0,
+                ),
+            )
+        await self._record(result)
+        return result
+
     async def scroll(self, direction: str = "down", amount: int = 300) -> ToolResult:
         await self._fire("before_action", {"action": "scroll", "params": {}})
         result = await interact.scroll(

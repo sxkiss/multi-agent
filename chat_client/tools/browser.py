@@ -69,7 +69,9 @@ BROWSER_USE_DESC = """
   scroll        滚动（参数 direction: up|down, amount）
   hover         悬停（参数 x, y 或 ref）
   eval_js       执行 JS（参数 expression）
-  wait          等待（参数 key=CSS 选择器）
+  wait          等待（参数 key=CSS 选择器出现，可选 timeout_ms=毫秒）
+  upload_file   文件上传（参数 path=本地文件绝对路径；可选 ref/selector 指定
+                <input type=file>，留空自动找第一个可见的；多文件用 paths）
   go_back / go_forward / reload
   new_tab / switch_tab（tab_id）/ close_tab（tab_id）/ list_tabs
   close_session 关闭浏览器会话
@@ -167,8 +169,31 @@ def browser_use(action: str, url: str = "", x: int = 0, y: int = 0,
             return _xml_response("error", "eval_js 需要 expression 参数")
         params["expression"] = expression
     elif action == "wait":
+        # 引擎签名: wait(url_contains, text, selector, timeout_ms)
+        # 之前把 key 传给不存在的 for_selector 参数，wait 永远立即返回
         if key:
-            params["for_selector"] = key
+            params["selector"] = key
+        if (ms := kwargs.get("timeout_ms")) is not None:
+            params["timeout_ms"] = int(ms)
+    elif action == "upload_file":
+        # 文件上传（CDP DOM.setFileInputFiles，免系统选择框）
+        # path: 本地文件绝对路径（或 paths: 路径列表，多文件）
+        # 兼容三种传参：显式 path=、kwargs path=、url= 误传（toolcall 层）
+        # ref/selector: 目标 <input type=file>（留空自动找第一个可见的）
+        raw = (kwargs.get("paths") or kwargs.get("path")
+               or (url if url.lower().endswith((".csr", ".crt", ".pem", ".key", ".zip", ".pdf", ".png", ".jpg", ".jpeg", ".txt", ".csv", ".xlsx")) else "")
+               or text or "")
+        paths = [p.strip() for p in (raw.split(",") if isinstance(raw, str) and raw else [raw]) if p.strip()]
+        if not paths:
+            return _xml_response("error", "upload_file 需要 path 参数（本地文件绝对路径）")
+        for p in paths:
+            if not os.path.isabs(p):
+                return _xml_response("error", f"upload_file 需要绝对路径: {p}")
+        params["paths"] = paths
+        if ref:
+            params["ref"] = ref
+        if kwargs.get("selector"):
+            params["selector"] = kwargs["selector"]
     elif action in ("switch_tab", "close_tab"):
         if tab_id:
             params["tab_id"] = tab_id
