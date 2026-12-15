@@ -75,8 +75,11 @@ BROWSER_USE_DESC = """
   go_back / go_forward / reload
   new_tab / switch_tab（tab_id）/ close_tab（tab_id）/ list_tabs
   close_session 关闭浏览器会话
-  set_proxy     设置代理（参数 proxy=代理地址，可选 proxy_enabled=是否启用）
+  set_proxy     设置代理（参数 proxy=代理地址，可选 proxy_enabled=是否启用；
+                保存后自动终止浏览器进程，下次启动即用新代理）
   get_proxy     读取当前生效代理配置
+  restart_browser 强制重启浏览器进程（终止当前 Chrome，下次操作按当前代理
+                配置重新拉起；改代理/代理失效后用这个立即生效）
 """
 
 
@@ -202,7 +205,7 @@ def browser_use(action: str, url: str = "", x: int = 0, y: int = 0,
 
     # ── 代理配置（set_proxy / get_proxy）──────────────────
     # 不经过 browser_tool（CDP 引擎不认识这两个 action），直接读写持久化配置。
-    if action in ("set_proxy", "get_proxy"):
+    if action in ("set_proxy", "get_proxy", "restart_browser"):
         try:
             from platform_ext.browser import proxy_config  # noqa: PLC0415
             if action == "get_proxy":
@@ -218,12 +221,30 @@ def browser_use(action: str, url: str = "", x: int = 0, y: int = 0,
                     }, ensure_ascii=False, indent=2),
                     tool_name="browser_use",
                 )
+            if action == "restart_browser":
+                # 强制重启浏览器：杀掉当前 Chrome 进程（含旧代理参数），
+                # 下次操作会用当前 proxy.json 重新拉起。
+                cur = _run(browser_tool(action="close_session", profile=profile, kill=True))
+                ok = bool(getattr(cur, "success", False))
+                cfg = proxy_config.load_proxy_config()
+                eff = proxy_config.effective_proxy()
+                payload = {
+                    "restarted": ok,
+                    "effective_proxy": eff,
+                    "hint": "浏览器进程已终止，下次操作将按当前代理配置重新启动",
+                }
+                return _xml_response(
+                    "success",
+                    json.dumps(payload, ensure_ascii=False, indent=2),
+                    tool_name="browser_use",
+                )
             # set_proxy
             proxy = (proxy or "").strip()
             enabled = bool(proxy_enabled) and bool(proxy)
             cfg = proxy_config.save_proxy_config(enabled, proxy)
             eff = proxy_config.effective_proxy()
-            # 若当前已有运行中的浏览器会话，自动关闭它，使下次启动直接读取新代理
+            # 若当前已有运行中的浏览器会话，自动 kill（含 --proxy-server 参数的
+            # 旧进程），使下次启动直接读取新代理。
             killed = False
             try:
                 cur = _run(browser_tool(action="close_session", profile=profile, kill=True))
@@ -236,7 +257,7 @@ def browser_use(action: str, url: str = "", x: int = 0, y: int = 0,
                 "effective_proxy": eff,
             }
             if killed:
-                payload["hint"] = "代理已保存并关闭当前浏览器会话，下次打开网页将自动使用新代理"
+                payload["hint"] = "代理已保存并终止浏览器进程，下次打开网页将自动使用新代理"
             else:
                 payload["hint"] = "代理已保存，下次打开浏览器会话时将自动使用新代理"
             return _xml_response(
