@@ -41,12 +41,15 @@ from .base import _xml_response
 
 logger = logging.getLogger(__name__)
 
-# 869 发送脚本路径（优先 hermes，回退 openclaw）
+# 869 发送脚本路径（优先 hermes，回退 cc-switch，再回退 openclaw）
 _HERMES_SKILL = Path.home() / ".hermes" / "skills" / "wechat-869-media-sender"
+_CC_SWITCH_SKILL = Path.home() / ".cc-switch" / "skills" / "wechat-869-media-sender"
 _OPENCLAW_SKILL = Path.home() / ".openclaw" / "skills" / "wechat-869-media-sender"
 
 if _HERMES_SKILL.exists():
     _SKILL_DIR = _HERMES_SKILL
+elif _CC_SWITCH_SKILL.exists():
+    _SKILL_DIR = _CC_SWITCH_SKILL
 elif _OPENCLAW_SKILL.exists():
     _SKILL_DIR = _OPENCLAW_SKILL
 else:
