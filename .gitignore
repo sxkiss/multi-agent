@@ -71,7 +71,9 @@ static/js/*
 # 例外：面板共享鉴权模块是手写源码，非构建产物，必须入库
 # 否则他人 clone 后三个配置面板（claude/opencode/codex）会因缺文件白屏
 !static/js/panel-auth.js
-static/assets/
+# 前端构建产物直接进 git（飞牛审核要求镜像内 JS/CSS 与版本一致；
+# 产物仅5个小文件，容器内 npm ci+vite build 在 QEMU arm64 上过慢已弃用）
+#!static/assets/
 skills/*
 !skills/review-agent/
 !skills/wechat-875-route/
