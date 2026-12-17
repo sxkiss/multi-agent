@@ -89,6 +89,7 @@ class CommandManager:
             "command": command
         }
         
+        self._bind_bg_task(cmd_id, cmd_info)
         with self.lock:
             self.commands[cmd_id] = cmd_info
 
@@ -113,6 +114,7 @@ class CommandManager:
             "command": command,
             "adopted": True,
         }
+        self._bind_bg_task(cmd_id, cmd_info)
         with self.lock:
             self.commands[cmd_id] = cmd_info
         t = threading.Thread(target=self._read_output, args=(cmd_id, process))
@@ -120,6 +122,31 @@ class CommandManager:
         t.start()
         self._maybe_start_watchdog()
         return cmd_id
+
+    def _bind_bg_task(self, cmd_id: str, cmd_info: dict) -> None:
+        """把后台命令注册进 BackgroundTaskManager（带 session_id）。
+
+        为什么：后台命令此前只在 CommandManager 里改本地 status，完成时
+        既不落盘也不通知——主会话本轮结束后模型永远拿不到结果，只能靠
+        CheckCommandStatus 主动轮询。注册进 _BG 后复用完整通知链路：
+        notify_done → 落盘/SQLite/SSE/唤醒 → 6 秒孤儿检查 → 父会话已结束
+        则自动派新 job 回灌结果（与 Task 子代理同一条兜底链路）。
+        """
+        try:
+            from . import get_background_manager, get_current_job
+            job = None
+            try:
+                job = get_current_job()
+            except Exception:
+                pass
+            sid = getattr(job, "session_id", "") if job is not None else ""
+            if not sid:
+                return
+            bg = get_background_manager()
+            bg.register(cmd_id, "Bash", (cmd_info.get("command") or "",), None, sid)
+            bg.mark_running(cmd_id)
+        except Exception:
+            logger.warning("[Terminal] 后台命令注册进任务管理器失败 cmd=%s", cmd_id[:12], exc_info=True)
 
     def _maybe_start_watchdog(self):
         """惰性启动后台命令寿命巡检：跑太久的整组进程强制回收。"""
@@ -165,11 +192,23 @@ class CommandManager:
             except Exception:
                 logger.warning("未处理的异常", exc_info=True)
             return_code = process.wait()
-            
+
             with self.lock:
                 if cmd_id in self.commands:
                     self.commands[cmd_id]["status"] = "done"
                     self.commands[cmd_id]["returncode"] = return_code
+
+            # 命令结束：走 BackgroundTaskManager.notify_done 完整通知链路
+            # （落盘 + SQLite 状态机 + SSE + 唤醒 + 孤儿回调兜底回灌）。
+            # 未注册进 _BG 的命令（如重启前遗留）跳过，保持原行为。
+            try:
+                from . import get_background_manager
+                bg = get_background_manager()
+                output_text = self.get_status(cmd_id).get("output", "") if self.get_status(cmd_id) else ""
+                status_word = "done" if return_code == 0 else f"done(exit={return_code})"
+                bg.notify_done(cmd_id, f"后台命令执行完毕（{status_word}）\n输出：\n{output_text or '(无输出)'}")
+            except Exception:
+                logger.warning("[Terminal] 后台命令完成通知失败 cmd=%s", cmd_id[:12], exc_info=True)
 
     def get_status(self, cmd_id: str, priority: str = "bottom", limit: int = 1000):
         with self.lock:
