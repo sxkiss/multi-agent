@@ -10,7 +10,8 @@ COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci
 
 COPY frontend/ ./
-RUN npm run build
+# 只跑 vite build（跳过 package.json build script 里的 cp 后置步骤，容器内无 ../static）
+RUN npx vite build --emptyOutDir
 # 构建产物在 /build/dist/（index.html + assets/*）
 
 # ---- 阶段2：Python 运行镜像 ----
