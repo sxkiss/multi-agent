@@ -55,16 +55,15 @@
         </div>
       </div>
 
-      <!-- Messages -->
-      <MessageItem
-        v-for="(msg, idx) in messages"
-        :key="msg.id || `msg-${idx}`"
-        :msg="msg"
-        :is-last-assistant="isLastAssistantMessage(idx)"
+      <!-- Messages：虚拟滚动（P1-2），只渲染可视区附近窗口，千条消息流畅 -->
+      <VirtualMessageList
+        v-if="messages.length > 0"
+        :messages="messages"
+        :is-last-assistant="isLastAssistantMessage"
         @copy="handleCopy"
-        @regenerate="(i) => $emit('regenerate', idx)"
-        @delete="(i) => $emit('deleteMessage', idx)"
-        @toggle-think="toggleThink(idx)"
+        @regenerate="(i) => $emit('regenerate', $event)"
+        @delete="(i) => $emit('deleteMessage', $event)"
+        @toggle-think="toggleThink($event)"
         @send-continue="$emit('sendContinue')"
       />
 
@@ -183,13 +182,14 @@
 <script>
 import { ref, watch, onMounted, onUnmounted, nextTick } from 'vue'
 import { authOpts } from '../auth.js'
-import MessageItem from './MessageItem.vue'
+// P1-2: 消息渲染已由 VirtualMessageList 承载（内部引用 MessageItem）
+import VirtualMessageList from './VirtualMessageList.vue'
 import { stripInlineThinking } from '../assistant-content.js'
 import { sanitizeHtml } from '../utils/sanitize.js'
 
 export default {
   name: 'ChatMain',
-  components: { MessageItem },
+  components: { MessageItem, VirtualMessageList },
   props: {
     messages: { type: Array, default: () => [] },
     isTyping: { type: Boolean, default: false },
