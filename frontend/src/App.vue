@@ -177,6 +177,7 @@ import ChatInput from './components/ChatInput.vue'
 import LoginMask from './components/LoginMask.vue'
 import { useTheme } from './composables/useTheme.js'
 import { authOpts, authStatus, onUnauthorized, onForbidden, isCardToken, getToken } from './auth.js'
+import { registerCodeCopyHandler } from './utils/highlight.js'
 
 // ==================== 独立部署 API 封装（不依赖宝塔面板 window.ai_tools）====================
 // 将原本走 /plugin?action=a&name=ai_agent&s=xxx 的面板代理请求，统一改为标准 REST /api/* 调用。
