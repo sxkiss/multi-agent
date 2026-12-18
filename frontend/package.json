@@ -5,14 +5,25 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build --emptyOutDir && cp -f dist/index.html ../index.html && cp -f dist/index.html ../static/index.html && cp -rf dist/assets/* ../static/assets/",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "lint": "eslint src vite.config.js eslint.config.js",
+    "format": "prettier --write src vite.config.js",
+    "test": "vitest run"
   },
   "dependencies": {
     "marked": "^18.0.9",
     "vue": "^3.4.0"
   },
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
     "@vitejs/plugin-vue": "^5.0.0",
-    "vite": "^5.0.0"
+    "eslint": "^10.17.0",
+    "eslint-config-prettier": "^10.2.0",
+    "eslint-plugin-vue": "^10.13.0",
+    "globals": "^17.15.0",
+    "jsdom": "^24.0.0",
+    "prettier": "^3.10.3",
+    "vite": "^5.0.0",
+    "vitest": "^2.0.0"
   }
 }
