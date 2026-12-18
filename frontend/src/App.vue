@@ -1978,6 +1978,9 @@ onForbidden(() => {
 
 // ==================== Mounted ====================
 onMounted(async () => {
+  // P1-5：代码块复制按钮 document 级事件委托（全局挂一次，幂等）
+  registerCodeCopyHandler()
+
   // 鉴权检查优先于数据加载，避免 401 后才补弹登录框
   await checkAuth()
   if (needLogin.value) return

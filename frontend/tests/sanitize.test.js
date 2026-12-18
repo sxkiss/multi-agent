@@ -164,3 +164,37 @@ describe('sanitizeHtml - 图片 URL 改写', () => {
     expect(out).toContain('data:image/png;base64,iVBOR')
   })
 })
+
+// P1-5：代码块复制按钮白名单
+describe('P1-5 code-block copy button whitelist', () => {
+  const codeBlockHtml = '<div class="code-block"><div class="code-header"><span class="code-lang">python</span><button type="button" class="code-copy" data-code="print(1)">复制</button></div><pre><code class="hljs language-python">print(1)</code></pre></div>'
+
+  it('复制按钮与 data-code 属性保留', () => {
+    const out = sanitizeHtml(codeBlockHtml)
+    expect(out).toContain('<button')
+    expect(out).toContain('data-code="print(1)"')
+    expect(out).toContain('class="code-copy"')
+    expect(out).toContain('class="hljs language-python"')
+  })
+
+  it('button 上的 on* 属性被剥离', () => {
+    const evil = codeBlockHtml.replace('<button type="button"', '<button type="button" onclick="alert(1)" onerror="alert(2)"')
+    const out = sanitizeHtml(evil)
+    expect(out).not.toContain('onclick')
+    expect(out).not.toContain('onerror')
+    expect(out).toContain('<button')
+  })
+
+  it('button 上的 href/src/javascript: 被剥离', () => {
+    const evil = codeBlockHtml.replace('<button type="button"', '<button type="button" href="javascript:alert(1)" src="x"')
+    const out = sanitizeHtml(evil)
+    expect(out).not.toContain('javascript:')
+    expect(out).not.toContain('src="x"')
+  })
+
+  it('button 之外标签上的 data-code 仍被剥离（未列入白名单）', () => {
+    const evil = '<div data-code="evil" class="x">t</div>'
+    const out = sanitizeHtml(evil)
+    expect(out).not.toContain('data-code="evil"')
+  })
+})

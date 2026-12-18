@@ -22,7 +22,7 @@
 const ALLOWED_TAGS = [
   'p', 'br', 'strong', 'em', 'u', 's', 'code', 'pre', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
   'ul', 'ol', 'li', 'blockquote', 'a', 'img', 'table', 'thead', 'tbody', 'tr', 'th', 'td',
-  'span', 'div', 'hr'
+  'span', 'div', 'hr', 'button'
 ]
 
 const ALLOWED_ATTRS = {
@@ -31,7 +31,9 @@ const ALLOWED_ATTRS = {
   code: ['class'],
   pre: ['class'],
   span: ['class'],
-  div: ['class']
+  div: ['class'],
+  // P1-5 代码块复制按钮：仅放行 type/class/data-code，绝不放行 on*/href/src
+  button: ['type', 'class', 'data-code']
 }
 
 /**

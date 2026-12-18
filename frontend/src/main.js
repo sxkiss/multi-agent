@@ -4,6 +4,7 @@ import App from './App.vue'
 import './styles.css'
 import './theme.css'
 import { authOpts } from './auth.js'
+import { configureMarked } from './utils/highlight.js'
 
 // ==================== 面板全局对象（原版内联于 index.html，现随源码编译） ====================
 window.ai_tools = {
@@ -169,6 +170,9 @@ marked.setOptions({
   breaks: true,
   gfm: true
 })
+
+// P1-5：给代码块挂上语法高亮 + 复制按钮 renderer（影响所有 window.marked.parse 调用点）
+configureMarked(marked)
 
 createApp(App).mount('#app')
 
