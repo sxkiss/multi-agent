@@ -95,7 +95,7 @@
           <div
             v-else-if="block.type === 'message'"
             class="streaming-message"
-            v-html="parseMarkdown(block.content)"
+            v-html="streamBlockHtml(bi, block.content)"
           ></div>
 
           <!-- Tool call block -->
@@ -181,10 +181,11 @@
 </template>
 
 <script>
-import { ref, onMounted, onUnmounted, nextTick } from 'vue'
+import { ref, watch, onMounted, onUnmounted, nextTick } from 'vue'
 import { authOpts } from '../auth.js'
 import MessageItem from './MessageItem.vue'
 import { stripInlineThinking } from '../assistant-content.js'
+import { sanitizeHtml } from '../utils/sanitize.js'
 
 export default {
   name: 'ChatMain',
@@ -216,56 +217,64 @@ export default {
     }
     let scrollTimeout = null
 
-    function sanitizeHTML(html) {
-      const allowedTags = ['p', 'br', 'strong', 'em', 'u', 's', 'code', 'pre', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'ul', 'ol', 'li', 'blockquote', 'a', 'img', 'table', 'thead', 'tbody', 'tr', 'th', 'td', 'span', 'div', 'hr']
-      const allowedAttrs = {
-        a: ['href', 'title', 'target'],
-        img: ['src', 'alt', 'title', 'width', 'height'],
-        code: ['class'],
-        pre: ['class'],
-        span: ['class'],
-        div: ['class']
-      }
-      try {
-        const doc = new DOMParser().parseFromString(html, 'text/html')
-        function clean(node) {
-          if (node.nodeType === Node.TEXT_NODE) return node.cloneNode(true)
-          if (node.nodeType === Node.ELEMENT_NODE) {
-            const el = node
-            const tag = el.tagName.toLowerCase()
-            if (!allowedTags.includes(tag)) return null
-            const newEl = document.createElement(tag)
-            const attrs = allowedAttrs[tag] || []
-            for (const attr of Array.from(el.attributes)) {
-              if (attrs.includes(attr.name)) {
-                if (attr.name === 'href' || attr.name === 'src') {
-                  const val = attr.value.trim().toLowerCase()
-                  // 拒绝协议相对 URL（//evil.com）与 javascript: 等危险协议
-                  if (!val.startsWith('//') && (val.startsWith('http://') || val.startsWith('https://') || val.startsWith('mailto:') || val.startsWith('/') || val.startsWith('./') || val.startsWith('#'))) {
-                    newEl.setAttribute(attr.name, attr.value)
-                  }
-                } else {
-                  newEl.setAttribute(attr.name, attr.value)
-                }
-              }
-            }
-            for (const child of Array.from(el.childNodes)) {
-              const cleanChild = clean(child)
-              if (cleanChild) newEl.appendChild(cleanChild)
-            }
-            return newEl
-          }
-          return null
+    // 统一 sanitizer（P0-2）：与 MessageItem 共用 utils/sanitize.js 白名单实现。
+    // 行为收紧：此前 ChatMain 版允许任意 https 图片直出，现收敛为默认拒绝外链图，
+    // 站内路径图片改写为 /api/files/raw?path=...&token=...（如需外链图在调用处传 allowExternalImages）。
+    const sanitizeHTML = (html) => sanitizeHtml(html)
+
+    // ---- 流式渲染节流（P0-1）----
+    // 问题：v-html="parseMarkdown(block.content)" 在每个 SSE chunk 都对累积全文
+    // marked.parse + DOMParser 消毒 → 长回复 O(n²) 卡顿。
+    // 方案：流式块改渲染「节流快照」——150ms 合帧更新一次；块结束（content 不再增长，
+    // 由 onTrimmed 标记）时做一次最终完整渲染。
+    const STREAM_RENDER_INTERVAL = 150
+    const streamedHtmlMap = ref({})   // blockIndex -> { html, done, lastLen }
+    let streamTimer = null
+
+    function renderStreamNow() {
+      streamTimer = null
+      const map = { ...streamedHtmlMap.value }
+      let changed = false
+      props.streamingContentBlocks.forEach((block, bi) => {
+        if (block.type !== 'message') return
+        const cur = map[bi]
+        if (!cur || cur.lastLen !== block.content.length || cur.done) {
+          map[bi] = { html: parseMarkdown(block.content), lastLen: block.content.length, done: cur?.done || false }
+          changed = true
         }
-        const out = document.createElement('div')
-        for (const child of Array.from(doc.body.childNodes)) {
-          const cleaned = clean(child)
-          if (cleaned) out.appendChild(cleaned)
-        }
-        return out.innerHTML
-      } catch {
-        return html
+      })
+      if (changed) streamedHtmlMap.value = map
+    }
+
+    function scheduleStreamRender() {
+      if (streamTimer) return
+      streamTimer = setTimeout(renderStreamNow, STREAM_RENDER_INTERVAL)
+    }
+
+    // 块被 final 化（从流式区摘除转正为消息）后，快照标记完成并清掉对应条目释放内存
+    watch(() => props.streamingContentBlocks.length, (n, o) => {
+      if (n < o) {
+        const map = { ...streamedHtmlMap.value }
+        Object.keys(map).forEach(k => { if (Number(k) >= n) delete map[k] })
+        streamedHtmlMap.value = map
       }
+      scheduleStreamRender()
+    })
+
+    // chunk 到达时调度节流渲染（内容引用不变但长度变化，需要 deep 监听末块长度）
+    watch(
+      () => props.streamingContentBlocks.map(b => (b.type === 'message' ? b.content.length : -1)).join(','),
+      () => scheduleStreamRender(),
+      { immediate: true }
+    )
+    onUnmounted(() => { if (streamTimer) clearTimeout(streamTimer) })
+
+    // 流式块专用：优先用节流快照，避免每个 chunk 全量重渲染
+    function streamBlockHtml(bi, content) {
+      const snap = streamedHtmlMap.value[bi]
+      if (snap && snap.lastLen === content.length) return snap.html
+      // 快照未跟上（首次渲染或节流间隙）：只在此处直接渲染，nextTick 后节流器会接管
+      return parseMarkdown(content)
     }
 
     function handleUserScroll() {
@@ -423,6 +432,7 @@ export default {
       orgData, orgLoaded,
       chatMessagesRef,
       parseMarkdown,
+      streamBlockHtml,
       formatArgs,
       formatResult,
       isLastAssistantMessage,

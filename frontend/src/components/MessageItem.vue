@@ -282,6 +282,7 @@
 <script>
 import { ref, computed } from 'vue'
 import { stripInlineThinking } from '../assistant-content.js'
+import { sanitizeHtml } from '../utils/sanitize.js'
 
 export default {
   name: 'MessageItem',
@@ -386,78 +387,10 @@ export default {
       }
     }
 
-    function sanitizeHTML(html) {
-      const allowedTags = ['p', 'br', 'strong', 'em', 'u', 's', 'code', 'pre', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'ul', 'ol', 'li', 'blockquote', 'a', 'img', 'table', 'thead', 'tbody', 'tr', 'th', 'td', 'span', 'div', 'hr']
-      const allowedAttrs = {
-        a: ['href', 'title', 'target'],
-        img: ['src', 'alt', 'title', 'width', 'height'],
-        code: ['class'],
-        pre: ['class'],
-        span: ['class'],
-        div: ['class']
-      }
-      // 将图像/链接地址转为安全可访问的 URL
-      function makeSafeUrl(raw, isImg) {
-        const s = String(raw || '').trim()
-        if (!s) return ''
-        // 协议相对 URL（//evil.com）视为危险，拒绝
-        if (s.startsWith('//')) return ''
-        if (/^https?:\/\//i.test(s)) return s
-        if (/^mailto:/i.test(s)) return s
-        if (s.startsWith('#')) return s
-        // 图片：允许 base64 data URL
-        if (isImg && /^data:image\//i.test(s)) return s
-        // 图片：服务器侧文件（相对或绝对路径）→ 经 /api/files/raw 提供
-        // （该端点受 JWT 保护，但支持 ?token=，这里自动附带以便 <img> 加载）
-        if (isImg) {
-          const token = (() => {
-            try { return window.localStorage.getItem('bt_agent_token') || '' } catch (e) { return '' }
-          })()
-          const base = '/api/files/raw?path=' + encodeURIComponent(s)
-          return token ? base + '&token=' + encodeURIComponent(token) : base
-        }
-        // 非图片链接：仅允许站内相对/绝对路径
-        if (s.startsWith('/') || s.startsWith('./')) return s
-        return ''
-      }
-      try {
-        const doc = new DOMParser().parseFromString(html, 'text/html')
-        function clean(node) {
-          if (node.nodeType === Node.TEXT_NODE) return node.cloneNode(true)
-          if (node.nodeType === Node.ELEMENT_NODE) {
-            const el = node
-            const tag = el.tagName.toLowerCase()
-            if (!allowedTags.includes(tag)) return null
-            const newEl = document.createElement(tag)
-            const attrs = allowedAttrs[tag] || []
-            for (const attr of Array.from(el.attributes)) {
-              if (attrs.includes(attr.name)) {
-                if (attr.name === 'href' || attr.name === 'src') {
-                  const safe = makeSafeUrl(attr.value, attr.name === 'src')
-                  if (safe) newEl.setAttribute(attr.name, safe)
-                } else {
-                  newEl.setAttribute(attr.name, attr.value)
-                }
-              }
-            }
-            for (const child of Array.from(el.childNodes)) {
-              const cleanChild = clean(child)
-              if (cleanChild) newEl.appendChild(cleanChild)
-            }
-            return newEl
-          }
-          return null
-        }
-        const out = document.createElement('div')
-        for (const child of Array.from(doc.body.childNodes)) {
-          const cleaned = clean(child)
-          if (cleaned) out.appendChild(cleaned)
-        }
-        return out.innerHTML
-      } catch {
-        return html
-      }
-    }
+    // 统一 sanitizer（P0-2）：与 ChatMain 共用 utils/sanitize.js 白名单实现。
+    // 历史行为兼容：本组件此前允许外链 https 图片直出，故显式开启 allowExternalImages
+    // （统一实现仍会过滤 javascript: 等危险协议与 data:image/svg+xml）。
+    const sanitizeHTML = (html) => sanitizeHtml(html, { allowExternalImages: true })
 
     function parseMarkdown(content) {
       const text = stripInlineThinking(content)
