@@ -57,6 +57,7 @@
 
       <!-- Messages：虚拟滚动（P1-2），只渲染可视区附近窗口，千条消息流畅 -->
       <VirtualMessageList
+        ref="vmlRef"
         v-if="messages.length > 0"
         :messages="messages"
         :is-last-assistant="isLastAssistantMessage"
@@ -200,6 +201,7 @@ export default {
   emits: ['update:streamingThinkCollapsed', 'suggestionClick', 'regenerate', 'deleteMessage', 'sendContinue', 'copy', 'toggleThink'],
   setup(props, { expose, emit }) {
     const chatMessagesRef = ref(null)
+    const vmlRef = ref(null)
     const userIsScrolling = ref(false)
 
     // 集团组织架构（首页展示）
@@ -303,6 +305,12 @@ export default {
     function forceScrollToBottom() {
       userIsScrolling.value = false
       nextTick(() => {
+        // P1-2：优先走 VML 钉底协议（窗口+高度回填后自动校正），避免估算高度
+        // 偏差导致 smooth scroll 停在中间；VML 未挂载时回退旧逻辑。
+        if (vmlRef.value && typeof vmlRef.value.forcePinBottom === 'function') {
+          vmlRef.value.forcePinBottom()
+          return
+        }
         if (chatMessagesRef.value) {
           chatMessagesRef.value.scrollTo({ top: chatMessagesRef.value.scrollHeight, behavior: 'smooth' })
         }

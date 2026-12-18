@@ -150,7 +150,19 @@ export default {
           changed = true
         }
       }
-      if (changed) rebuildPrefix()
+      if (changed) {
+        rebuildPrefix()
+        // 钉底校正：高度回填会改变 totalHeight，若此前视口已在底部
+        // （父组件 forceScrollToBottom 用估算总高 scrollTo），回填后底部下移
+        // → 视口停在中间。检测到底部锚定则重新钉底一次。
+        if (scrollContainer && pinnedBottom) {
+          const target = Math.max(0, totalHeight.value - scrollContainer.clientHeight)
+          if (Math.abs(scrollContainer.scrollTop - target) > 2) {
+            scrollContainer.scrollTop = target
+            recomputeWindow(target, scrollContainer.clientHeight)
+          }
+        }
+      }
     }
 
     // ---- 父组件转交滚动位置（scroll 事件高频，仅重算窗口）----
@@ -167,6 +179,35 @@ export default {
     function scrollToBottomPosition() {
       rebuildPrefix()
       return Math.max(0, totalHeight.value - (lastClientH || 600))
+    }
+
+    /**
+     * 强制钉底（P1-2 修复）：父组件 forceScrollToBottom 时调用。
+     * smooth scroll 动画期间 scroll 事件中 totalHeight 还是估算值（偏小），
+     * atBottom=false 会误清 pinnedBottom → 高度回填后不再校正 → 停在中间。
+     * 此方法显式置位钉底标记并在真实高度回填（measureAll）后重新钉底。
+     */
+    function forcePinBottom() {
+      pinnedBottom = true
+      nextTick(() => {
+        measureAll()
+        if (scrollContainer) {
+          const target = Math.max(0, totalHeight.value - scrollContainer.clientHeight)
+          scrollContainer.scrollTop = target
+          recomputeWindow(target, scrollContainer.clientHeight)
+          // 窗口重算挂载新条目后高度会再次变化，下一帧再校正一次
+          requestAnimationFrame(() => {
+            measureAll()
+            if (scrollContainer && pinnedBottom) {
+              const t2 = Math.max(0, totalHeight.value - scrollContainer.clientHeight)
+              if (Math.abs(scrollContainer.scrollTop - t2) > 2) {
+                scrollContainer.scrollTop = t2
+                recomputeWindow(t2, scrollContainer.clientHeight)
+              }
+            }
+          })
+        }
+      })
     }
 
     function viewport() {
@@ -207,6 +248,9 @@ export default {
     // ---- ResizeObserver：观察根容器，尺寸变化即重测（流式增高/图片加载都会触发）----
     let ro = null
     let roPending = false
+    let scrollContainer = null
+    // 底部锚定标记：贴底时为 true，measureAll 回填高度后自动重新钉底
+    let pinnedBottom = true
 
     function scheduleMeasure() {
       if (roPending) return
@@ -220,10 +264,29 @@ export default {
     onMounted(() => {
       ro = new ResizeObserver(scheduleMeasure)
       ro.observe(rootRef.value)
+      // P1-2 修复：滚动桥接自管。父组件没有调 setViewport（协议未接线），
+      // 窗口永远停在初始 [0,0) → 落底后视口全落在 bottomPad 空白区，点开历史会话显示空白。
+      // 改为组件自行监听最近滚动容器的 scroll/resize，任何滚动都同步窗口。
+      scrollContainer = rootRef.value.closest('.chat-messages')
+        || rootRef.value.parentElement
+      if (scrollContainer) {
+        scrollContainer.addEventListener('scroll', onScroll, { passive: true })
+        // 初次以当前滚动位置建窗（父组件加载完消息后 forceScrollToBottom 也会触发 scroll）
+        setViewport(scrollContainer.scrollTop, scrollContainer.clientHeight)
+      }
     })
+
+    function onScroll() {
+      if (!scrollContainer) return
+      const { scrollTop, clientHeight, scrollHeight } = scrollContainer
+      // 底部锚定：视口贴底（含 30px 容差）时置位，离开底部即解除
+      pinnedBottom = scrollHeight - scrollTop - clientHeight < 30
+      setViewport(scrollTop, clientHeight)
+    }
 
     onUnmounted(() => {
       if (ro) ro.disconnect()
+      if (scrollContainer) scrollContainer.removeEventListener('scroll', onScroll)
     })
 
     return {
@@ -234,6 +297,7 @@ export default {
       totalHeight,
       setViewport,
       scrollToBottomPosition,
+      forcePinBottom,
       viewport,
       measureAll
     }
