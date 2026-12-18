@@ -179,10 +179,11 @@ import { useTheme } from './composables/useTheme.js'
 import { authOpts, authStatus, onUnauthorized, onForbidden, isCardToken, getToken } from './auth.js'
 import { registerCodeCopyHandler } from './utils/highlight.js'
 import { getTimeAgo } from './utils/time.js'
-import { parseChatHistory } from './utils/parseChatHistory.js'
-import { buildExportFilename } from './utils/export.js'
 import { createMessageQueue } from './composables/useMessageQueue.js'
 import { createBackgroundChat } from './composables/useBackgroundChat.js'
+import { createConversations } from './composables/useConversations.js'
+import { createModelsTools } from './composables/useModelsTools.js'
+import { createStreamingHandlers } from './composables/useStreamingHandlers.js'
 
 // ==================== 独立部署 API 封装（不依赖宝塔面板 window.ai_tools）====================
 // 将原本走 /plugin?action=a&name=ai_agent&s=xxx 的面板代理请求，统一改为标准 REST /api/* 调用。
@@ -207,39 +208,10 @@ const inputMessage = ref('')
 const currentMessages = ref([])
 const conversations = ref([])
 const currentConversationId = ref(null)
-const isTyping = ref(false)
 const isSending = ref(false)
 const streamingContentBlocks = ref([])
 const streamingThinkCollapsed = ref(false)
-const modelsList = ref([])
 const skillsCount = ref(0)
-const agentsMdStatus = ref('')
-const currentModel = ref(null)
-const CURRENT_MODEL_KEY = 'ai_current_model'
-
-// 从后端配置校准当前模型：本地选择 > default_model > 列表第一个；本地选择已不在配置列表中则回退
-function applyConfiguredModel(cfg) {
-  const list = Array.isArray(cfg?.models) ? cfg.models.filter(Boolean) : []
-  if (!list.length) return
-  const saved = localStorage.getItem(CURRENT_MODEL_KEY)
-  const candidate =
-    (saved && list.includes(saved) && saved) ||
-    (cfg?.default_model && list.includes(cfg.default_model) && cfg.default_model) ||
-    list[0]
-  if (candidate) currentModel.value = candidate
-}
-
-// 模型下拉选项：优先展示「设置中勾选的模型」，为空时回退服务商动态列表
-// 实时状态按部门分组
-const groupedMemberStatus = computed(() => {
-  const groups = {}
-  for (const [name, info] of Object.entries(memberStatus.value)) {
-    const dn = info.dept || '综合部'
-    if (!groups[dn]) groups[dn] = []
-    groups[dn].push({ name, ...info })
-  }
-  return groups
-})
 
 const hasRunningMember = computed(() =>
   Object.values(memberStatus.value).some(m => m.status === 'running')
@@ -258,14 +230,6 @@ function getMemberStatus(memberName) {
   return memberStatus.value[memberName]?.status || 'idle'
 }
 
-const modelOptions = computed(() => {
-  const cfgList = (globalConfig.value.models || []).filter(Boolean)
-  const provider = (modelsList.value || []).map(m => (typeof m === 'string' ? m : m?.id)).filter(Boolean)
-  return [...new Set([...cfgList, ...provider])]
-})
-const toolsList = ref([])
-const selectedTools = ref([])
-let pendingReconnect = false
 // 工作模式：group=集团模式（经理只编排）/ opencode=opencode CLI 模式（可配提示词模板）
 // 默认集团模式，避免 localStorage 残留 opencode/claude/single 导致集团模式失灵
 const chatMode = ref((localStorage.getItem('ai_chat_mode') || 'group') === 'group' ? 'group' : localStorage.getItem('ai_chat_mode'))
@@ -343,7 +307,6 @@ function handleGlobalKeydown(e) {
 onMounted(() => document.addEventListener('keydown', handleGlobalKeydown))
 onUnmounted(() => document.removeEventListener('keydown', handleGlobalKeydown))
 const modelsLoading = ref(false)
-const toolsLoading = ref(false)
 const webSearchEnabled = ref(true)
 const containerRef = ref(null)
 const chatMainRef = ref(null)
@@ -432,7 +395,6 @@ function unescapeSSEString(str) {
 const {
   messageQueue,
   queueStarting,
-  saveQueue,
   restoreQueue,
   enqueueMessage,
   removeFromQueue,
@@ -451,12 +413,79 @@ const {
   sendMessage,
 })
 
+// 模型、工具与配额域
+const {
+  modelsList,
+  modelOptions,
+  currentModel,
+  toolsList,
+  selectedTools,
+  toolsLoading,
+  applyConfiguredModel,
+  removeSelectedTool,
+  selectModel,
+  toggleToolSelection,
+  batchToggleTools,
+  openPlatformPanel,
+  openConnectorsPanel,
+  updateQuota,
+} = createModelsTools({
+  globalConfig,
+  showModelPopover,
+  apiGet,
+})
+
+// 流式回调与思考提示
+const {
+  isTyping,
+  resetThinkingTimer,
+  clearThinkingTimer,
+  buildStreamHandlers,
+} = createStreamingHandlers({
+  currentConversationId,
+  currentMessages,
+  streamingContentBlocks,
+  streamingThinkCollapsed,
+  isSending,
+  chatMode,
+  chatMainRef,
+  saveConversation: (...args) => saveConversation(...args),
+  updateQuota,
+  processQueue,
+  scrollToBottom: () => scrollToBottom(),
+})
+
+// 会话管理域
+const {
+  saveConversation,
+  loadConversations,
+  loadConversation,
+  deleteConversation,
+  deleteConversations,
+  exportConversation,
+  createNewConversation,
+} = createConversations({
+  conversations,
+  currentConversationId,
+  currentMessages,
+  streamingContentBlocks,
+  isSending,
+  inputMessage,
+  chatMode,
+  ocWorkspace,
+  groupWorkspace,
+  chatMainRef,
+  apiGet,
+  apiPost,
+  abortCurrentRequest,
+  clearThinkingTimer,
+  markInitialRestoreDone,
+  processQueue,
+  resumeRunningJobIfAny,
+})
+
 // ==================== 后台任务式对话 ====================
 const {
-  currentStreamController,
-  eventSourceInstance,
-  applyStreamReset,
-  createSSEProcessor,
   followChatEvents,
   getLastSeenEventId,
   getAIResponseStream,
@@ -484,9 +513,6 @@ const {
   unescapeSSEString,
 })
 
-// 思考定时器
-let thinkingTimer = null
-
 // 任务耗时计时器：isSending 期间每秒更新，驱动状态栏显示
 // 注意：此处不重置计数——归零由各发起点（发送/重新生成）显式设置，
 // 断线恢复（resumeRunningJobIfAny）则以服务端返回的真实耗时为准
@@ -506,157 +532,16 @@ watch(isSending, (running) => {
   }
 })
 
-// ==================== Conversation management ====================
-const resetConversation = () => {
-  currentConversationId.value = null
-  currentMessages.value = []
-  streamingContentBlocks.value = []
-}
-
-// saveConversation - updates local list only
-function saveConversation() {
-  if (!currentConversationId.value || currentMessages.value.length === 0) return
-  const firstUserMsg = currentMessages.value.find(m => m.role === 'user')
-  let title = '新对话'
-  if (firstUserMsg) {
-    if (typeof firstUserMsg.content === 'string') {
-      title = firstUserMsg.content.substring(0, 30)
-    } else if (Array.isArray(firstUserMsg.content)) {
-      const textItem = firstUserMsg.content.find(item => item.type === 'text')
-      title = textItem ? (textItem.text ? textItem.text.substring(0, 30) : '[图片消息]') : '[图片消息]'
-    }
-  }
-  // 收集所有已完成（status=completed）的工具调用 ID，用于历史回放时恢复完成状态
-  const completedToolIds = []
-  for (const msg of currentMessages.value) {
-    if (msg.contentBlocks) {
-      for (const b of msg.contentBlocks) {
-        if (b.type === 'tool_call' && b.status === 'completed') {
-          completedToolIds.push(b.id)
-        }
-      }
-    }
-  }
-  const convo = {
-    id: currentConversationId.value,
-    title,
-    messages: currentMessages.value,
-    completedToolIds: [...new Set(completedToolIds)],
-    updatedAt: new Date().toISOString()
-  }
-  const existingIndex = conversations.value.findIndex(c => c.id === currentConversationId.value)
-  if (existingIndex >= 0) {
-    conversations.value[existingIndex] = convo
-  } else {
-    // 追加到末尾（新会话在底部），保持时间正序
-    conversations.value.push(convo)
-  }
-}
-
-function loadConversations() {
-  const mode = chatMode.value || 'group'
-  // 各模式只查自己的历史
-  // group → 查 native（crew + single is_group）
-  // single → 查 native source=single（只看非 is_group 的）
-  // opencode/claude/codex → 查对应 source
-  const params = new URLSearchParams()
-  // mode 参数（后端严格按 mode 过滤，group 不会拉到 opencode/claude/codex）
-  params.set('mode', mode)
-  // workspace 过滤
-  const isCliMode = ['opencode', 'claude', 'codex', 'single'].includes(mode)
-  const ws = (isCliMode && ocWorkspace.value.trim()) ? ocWorkspace.value.trim()
-    : (mode === 'group' && groupWorkspace.value.trim()) ? groupWorkspace.value.trim() : ''
-  if (ws) params.set('workspace', ws)
-  const url = '/api/chat/history' + (params.toString() ? '?' + params.toString() : '')
-  apiGet(url, (result) => {
-    if (result.status && result.data) {
-      conversations.value = result.data.map(e => {
-        // 从本地已缓存的消息中恢复工具完成状态，避免刷新后显示"未完成"
-        const existing = conversations.value.find(c => c.id === e.session_id)
-        const completedToolIds = (existing?.completedToolIds || [])
-        return {
-          id: e.session_id,
-          title: Array.isArray(e.title)
-            ? (e.title.find(t => t.type === 'text')?.text || '图片信息')
-            : e.title,
-          messages: [],
-          workspace: e.workspace || '',
-          source: e.source || '',
-          is_group: !!e.is_group,
-          completedToolIds,
-          updatedAt: e.updated_at || '',
-          timeStr: e.time_str || '',
-          timestamp: Number(e.timestamp || 0),
-        }
-      })
-    }
-  })
-}
-
 // loadConversation 请求序号，防止快速切换会话时旧响应覆盖新会话
 let loadConversationSeq = 0
 
-function loadConversation(id) {
-  // 仅本地断开旧订阅（后端任务不受影响）
-  if (isSending.value) {
-    abortCurrentRequest()
-    clearThinkingTimer()
-    isSending.value = false
+function getPendingAttachments() {
+  // Get actual pending attachments from ChatInput component
+  const input = chatInputRef.value
+  if (input && typeof input.getPendingAttachments === 'function') {
+    return input.getPendingAttachments()
   }
-  streamingContentBlocks.value = []
-
-  const seq = ++loadConversationSeq
-  const idx = conversations.value.findIndex(c => c.id === id)
-  const convo = idx >= 0 ? conversations.value[idx] : null
-  // opencode / claude / codex / single 会话：回填到对应模式的 workspace 输入框
-  if (convo) {
-    if (convo.workspace) {
-      const m = chatMode.value || 'group'
-      if (['opencode', 'claude', 'codex', 'single'].includes(m)) {
-        ocWorkspace.value = convo.workspace
-      } else if (m === 'group') {
-        groupWorkspace.value = convo.workspace
-      }
-    }
-    // 注意：不根据会话 source 自动切换 chatMode —— 模式完全由顶部按钮控制，
-    // 避免点开历史会话时被强制切回 opencode/claude/codex/single，导致集团模式失灵。
-    const src = convo.source || ''
-    // 若 workspace 已回填或会话源为 opencode/claude/codex/single，按当前模式+目录重查历史
-    const curWs = (['opencode', 'claude', 'codex', 'single'].includes(chatMode.value) ? ocWorkspace.value : groupWorkspace.value).trim()
-    if (curWs || (['opencode', 'claude', 'codex', 'single'].includes(src))) {
-      loadConversations()
-    }
-  }
-  if (idx >= 0 && conversations.value[idx].messages.length > 0) {
-    currentConversationId.value = id
-    currentMessages.value = [...conversations.value[idx].messages]
-    localStorage.setItem('ai_last_conversation_id', String(id))
-    markInitialRestoreDone()
-    resumeRunningJobIfAny(id, seq)
-    processQueue()
-    nextTick(() => { if (chatMainRef.value?.forceScrollToBottom) chatMainRef.value.forceScrollToBottom() })
-    return
-  }
-
-  apiGet('/api/chat/messages?session_id=' + encodeURIComponent(id) + '&source=' + encodeURIComponent(convo?.source || ''), (result) => {
-    // 竞态保护：只应用最新一次请求的结果
-    if (seq !== loadConversationSeq) return
-    if (result.status && result.data) {
-      currentConversationId.value = id
-      const convoData = conversations.value.find(c => c.id === id)
-      currentMessages.value = parseChatHistory(result.data, convoData?.completedToolIds || [])
-      localStorage.setItem('ai_last_conversation_id', String(id))
-      markInitialRestoreDone()
-      resumeRunningJobIfAny(id, seq)
-      processQueue()
-      nextTick(() => { if (chatMainRef.value?.forceScrollToBottom) chatMainRef.value.forceScrollToBottom() })
-    } else {
-      markInitialRestoreDone()
-      console.warn('加载会话历史失败:', result && result.msg)
-      const tip = window.layer?.msg
-      if (tip) tip(result?.msg || '加载会话历史失败', { icon: 2 })
-    }
-  })
+  return []
 }
 
 // 重进页面时：若该会话的后台任务仍在运行，订阅事件流续播剩余输出
@@ -685,303 +570,13 @@ async function resumeRunningJobIfAny(sessionId, seq) {
   }
 }
 
-function deleteConversation(id) {
-  if (!id) return
-  if (!window.confirm('确定要删除这个对话吗?')) return
-  apiPost('/api/chat/delete', { session_id: id }, (result) => {
-    if (result.status) {
-      conversations.value = conversations.value.filter(c => c.id !== id)
-      if (currentConversationId.value === id) {
-        resetConversation()
-        localStorage.removeItem('ai_last_conversation_id')
-      }
-    } else if (window.layer) {
-      window.layer.msg(result.msg || '删除失败', { icon: 2 })
+function scrollToBottom() {
+  // 走 ChatMain 暴露的方法，尊重 userIsScrolling 用户滚动锁
+  nextTick(() => {
+    if (chatMainRef.value && typeof chatMainRef.value.scrollToBottom === 'function') {
+      chatMainRef.value.scrollToBottom()
     }
   })
-}
-
-function deleteConversations(ids) {
-  if (!Array.isArray(ids) || ids.length === 0) return
-  if (!window.confirm(`确定要删除选中的 ${ids.length} 个对话吗?`)) return
-  apiPost('/api/chat/delete_batch', { session_ids: ids }, (result) => {
-    if (result.status) {
-      const removed = new Set(ids)
-      conversations.value = conversations.value.filter(c => !removed.has(c.id))
-      if (removed.has(currentConversationId.value)) {
-        resetConversation()
-        localStorage.removeItem('ai_last_conversation_id')
-      }
-      loadConversations()
-      } else if (window.layer) {
-        window.layer.msg(result.msg || '批量删除失败', { icon: 2 })
-      }
-  })
-}
-
-// 导出会话（P4）：拉取 Markdown 内容并触发浏览器下载
-function exportConversation(id) {
-  if (!id) return
-  apiGet(`/api/session/export?session_id=${encodeURIComponent(id)}&format=markdown`, (result) => {
-    if (result.status && result.data) {
-      const content = result.data.content || ''
-      const blob = new Blob([content], { type: 'text/markdown;charset=utf-8' })
-      const url = URL.createObjectURL(blob)
-      const a = document.createElement('a')
-      const safeName = buildExportFilename(id)
-      a.href = url
-      a.download = `conversation_${safeName}.md`
-      document.body.appendChild(a)
-      a.click()
-      document.body.removeChild(a)
-      setTimeout(() => URL.revokeObjectURL(url), 2000)
-      if (window.layer) window.layer.msg('已导出为 Markdown', { icon: 1 })
-    } else if (window.layer) {
-      window.layer.msg((result && result.msg) || '导出失败', { icon: 2 })
-    }
-  })
-}
-
-function createNewConversation() {
-  // 仅本地断开订阅（后端任务不受影响）
-  if (isSending.value) {
-    abortCurrentRequest()
-    clearThinkingTimer()
-    isSending.value = false
-  }
-  resetConversation()
-  inputMessage.value = ''
-  streamingContentBlocks.value = []
-  localStorage.removeItem('ai_last_conversation_id')
-}
-
-// ==================== Thinking timer ====================
-function resetThinkingTimer() {
-  isTyping.value = false
-  if (thinkingTimer) {
-    clearTimeout(thinkingTimer)
-    thinkingTimer = null
-  }
-  thinkingTimer = setTimeout(() => {
-    if (isSending.value) {
-      isTyping.value = true
-    }
-  }, 3000)
-}
-
-function clearThinkingTimer() {
-  if (thinkingTimer) {
-    clearTimeout(thinkingTimer)
-    thinkingTimer = null
-  }
-  isTyping.value = false
-}
-
-// ==================== 流式 UI 回调工厂 ====================
-// 发送 / 重新生成 / 断线重连续播 共用同一套事件处理逻辑
-function buildStreamHandlers(sessionId) {
-  // 会话隔离：只有当 handler 绑定的 sessionId 匹配当前查看的会话时，才操作 UI 状态
-  const isMine = () => sessionId === currentConversationId.value
-  return {
-    onChunk: (chunk) => {
-      if (!isMine()) return
-      resetThinkingTimer()
-      const blocks = streamingContentBlocks.value
-      // If thinking block exists, set collapsed flag
-      if (blocks.some(b => b.type === 'think')) {
-        streamingThinkCollapsed.value = true
-      }
-      const lastBlock = blocks[blocks.length - 1]
-      if (lastBlock && lastBlock.type === 'message') {
-        lastBlock.content += chunk
-      } else {
-        blocks.push({ type: 'message', content: chunk })
-      }
-      scrollToBottom()
-    },
-    onComplete: () => {
-      if (!isMine()) return
-      clearThinkingTimer()
-      const blocks = streamingContentBlocks.value
-      // Collapse thinking blocks
-      blocks.forEach(b => {
-        if (b.type === 'think') b.collapsed = true
-      })
-      streamingThinkCollapsed.value = true
-
-      // Push assistant message with the blocks
-      currentMessages.value.push({
-        role: 'assistant',
-        content: blocks.filter(b => b.type === 'message').map(b => b.content).join(''),
-        time: new Date().toISOString(),
-        contentBlocks: [...blocks]
-      })
-      streamingContentBlocks.value = []
-      isSending.value = false
-      saveConversation()
-      updateQuota()
-      processQueue()
-    },
-    onError: (error) => {
-      if (!isMine()) return
-      clearThinkingTimer()
-      const blocks = streamingContentBlocks.value
-      blocks.push({ type: 'message', content: error })
-      currentMessages.value.push({
-        role: 'assistant',
-        content: error,
-        time: new Date().toISOString(),
-        contentBlocks: [...blocks]
-      })
-      streamingContentBlocks.value = []
-      isSending.value = false
-      saveConversation()
-      updateQuota()
-      processQueue()
-    },
-    onThink: (thinkContent) => {
-      if (!isMine()) return
-      resetThinkingTimer()
-      const blocks = streamingContentBlocks.value
-      const lastBlock = blocks[blocks.length - 1]
-      if (lastBlock && lastBlock.type === 'think') {
-        lastBlock.content += thinkContent
-      } else {
-        // Collapse previous think if exists
-        blocks.forEach(b => {
-          if (b.type === 'think') b.collapsed = true
-        })
-        blocks.push({ type: 'think', content: thinkContent, collapsed: false })
-      }
-      streamingThinkCollapsed.value = false
-      scrollToBottom()
-    },
-    onToolCall: (toolData) => {
-      if (!isMine()) return
-      resetThinkingTimer()
-      const blocks = streamingContentBlocks.value
-      // 兼容后端字段：chunk 用 "tool"（部分实现用 "name"）
-      const { id, args } = toolData
-      const toolName = toolData.name || toolData.tool || ''
-      let parsedArgs = ''
-      try {
-        const parsed = JSON.parse(args)
-        parsedArgs = typeof parsed === 'string' ? parsed : JSON.stringify(parsed, null, 2)
-      } catch {
-        parsedArgs = args || ''
-      }
-
-      // TodoWrite special handling
-      let todoItems = null
-      try {
-        const parsed = JSON.parse(args)
-        if (parsed.todos && Array.isArray(parsed.todos)) {
-          todoItems = parsed.todos
-        }
-      } catch {}
-
-      // 替换语义：后端会先发占位事件(args="")，执行前再发完整参数事件。
-      // 已存在同 id 块时用新参数整体替换，避免旧版"追加拼接"造成的 args 损坏。
-      if (todoItems) {
-        const existingIdx = blocks.findIndex(b => b.type === 'tool_call' && b.todoItems)
-        if (existingIdx >= 0) {
-          if (args) {
-            blocks[existingIdx].args = args
-            blocks[existingIdx].todoItems = todoItems
-          }
-          blocks[existingIdx].description = parsedArgs
-          blocks[existingIdx].status = 'calling'
-        } else {
-          blocks.push({
-            type: 'tool_call',
-            tool: toolName,
-            args: parsedArgs,
-            id: id,
-            status: 'calling',
-            collapsed: true,
-            description: parsedArgs,
-            todoItems
-          })
-        }
-      } else {
-        const existingIdx = blocks.findIndex(b => b.type === 'tool_call' && b.id === id)
-        if (existingIdx >= 0) {
-          if (args && args.trim()) blocks[existingIdx].args = args
-          blocks[existingIdx].status = 'calling'
-        } else {
-          blocks.push({
-            type: 'tool_call',
-            tool: toolName,
-            args: parsedArgs,
-            id: id,
-            status: 'calling',
-            collapsed: true
-          })
-        }
-      }
-      scrollToBottom()
-    },
-    onToolResult: (resultData) => {
-      if (!isMine()) return
-      const blocks = streamingContentBlocks.value
-      const { id, result } = resultData
-      const blockIdx = blocks.findIndex(b => b.type === 'tool_call' && b.id === id)
-      if (blockIdx >= 0) {
-        const block = blocks[blockIdx]
-        block.result = result
-        block.status = 'completed'
-        // 保持折叠状态，不自动展开详情（默认折叠，点击 header 展开）
-      }
-    },
-    onMetaInfo: (meta) => {
-      if (!isMine()) return
-      window.__temp_ai_msg_id = meta.ai_msg_id
-      window.__temp_ai_msg_id_regen = meta.user_msg_id
-      // The assistant message is pushed on completion; store the id for later use
-      const lastMsg = currentMessages.value[currentMessages.value.length - 1]
-      if (lastMsg && lastMsg.role === 'assistant') {
-        lastMsg.id = meta.user_msg_id
-      }
-      // ── claude 模式续聊修复 ──
-      // claude CLI 每次新建进程，真实会话 UUID 由后端生成并通过 meta_info 回传。
-      // 必须把它写回 currentConversationId，否则下一轮 sendMessage 仍用旧的
-      // Date.now() 字符串（非 UUID），后端判定 reuse_sid 为空 → 新建会话 → 上下文丢失。
-      if (chatMode.value === 'claude' && meta.claude_session_id) {
-        currentConversationId.value = meta.claude_session_id
-        localStorage.setItem('ai_last_conversation_id', String(meta.claude_session_id))
-      }
-      // ── opencode 模式续聊修复 ──
-      // opencode serve 生成真实 ses_ 前缀的会话 ID，通过 meta_info 回传。
-      // 前端更新 currentConversationId，后续对话才能复用同一 opencode 会话。
-      if (chatMode.value === 'opencode' && meta.opencode_session_id) {
-        currentConversationId.value = meta.opencode_session_id
-        localStorage.setItem('ai_last_conversation_id', String(meta.opencode_session_id))
-      }
-      // ── codex 模式续聊修复 ──
-      // codex exec 生成真实 thread_id，通过 meta_info 回传。
-      // 前端更新 currentConversationId，后续对话才能复用同一 codex 会话。
-      if (chatMode.value === 'codex' && meta.codex_thread_id) {
-        currentConversationId.value = meta.codex_thread_id
-        localStorage.setItem('ai_last_conversation_id', String(meta.codex_thread_id))
-      }
-    },
-    onCompactSummary: (data) => {
-      if (!isMine()) return
-      // 剥离 XML/Markdown 代码块包装，保留纯文本
-      let plain = (data.content || '').trim()
-      plain = plain.replace(/```[a-z]*\n?/g, '').replace(/```\n?/g, '').replace(/^<summary>\s*/i, '').replace(/\s*<\/summary>$/i, '')
-      // 展示「历史已压缩」提示卡（纯文本，不渲染 Markdown）
-      const noticeText = `历史已压缩（合并后的最新摘要，上下文已折叠）：${plain.slice(0, 260)}${plain.length > 260 ? '…' : ''}`
-      currentMessages.value.push({
-        id: data.msg_id || `cs_${Date.now()}`,
-        role: 'assistant',
-        content: noticeText,
-        time: data.timestamp ? new Date(data.timestamp * 1000).toISOString() : new Date().toISOString(),
-        contentBlocks: [{ type: 'compact_summary', content: noticeText }]
-      })
-      scrollToBottom()
-    },
-  }
 }
 
 // 发送入口：忙时进入消息队列，空闲时直接发起后台任务
@@ -1210,122 +805,6 @@ function handleSuggestionClick(suggestion) {
   }
 }
 
-// ==================== Tools ====================
-function getPendingAttachments() {
-  // Get actual pending attachments from ChatInput component
-  const input = chatInputRef.value
-  if (input && typeof input.getPendingAttachments === 'function') {
-    return input.getPendingAttachments()
-  }
-  return []
-}
-
-function removeSelectedTool(id) {
-  selectedTools.value = selectedTools.value.filter(t => t.id !== id)
-}
-
-function selectModel(model) {
-  const id = typeof model === 'string' ? model : model?.id
-  if (!id) return
-  currentModel.value = id
-  localStorage.setItem(CURRENT_MODEL_KEY, id)
-  showModelPopover.value = false
-}
-
-function toggleToolSelection(tool) {
-  const idx = selectedTools.value.findIndex(t => t.id === tool.id)
-  if (idx >= 0) {
-    selectedTools.value.splice(idx, 1)
-  } else {
-    selectedTools.value.push(tool)
-  }
-}
-
-function batchToggleTools(enabled) {
-  if (enabled) {
-    selectedTools.value = toolsList.value.map(t => ({ id: t.id }))
-  } else {
-    selectedTools.value = []
-  }
-}
-
-function openPlatformPanel() {
-  window.open('/static/platform_panel.html', '_blank')
-}
-
-function openConnectorsPanel() {
-  window.open('/connectors', '_blank')
-}
-
-function loadTools() {
-  if (!globalConfig.value.api_base_url) return
-  toolsLoading.value = true
-  apiGet('/api/tools', (result) => {
-    toolsLoading.value = false
-    if (result.status && Array.isArray(result.data)) {
-      toolsList.value = result.data
-    }
-  })
-}
-
-// ==================== Quota ====================
-function updateQuota() {
-  apiGet('/api/config', (result) => {
-    if (result.status && result.data) {
-      const e = result.data
-      globalConfig.value = {
-        system_prompt: e.config?.system_prompt || '',
-        api_base_url: e.config?.api_base_url || '',
-        api_key: e.config?.api_key || '',
-        api_key_set: e.config?.api_key_set === true,
-        api_protocol: e.config?.api_protocol || 'responses',
-        models: e.config?.models || [],
-        embedding: {
-          embedding_api_key: e.config?.embedding?.embedding_api_key || '',
-          embedding_api_key_set: e.config?.embedding?.embedding_api_key_set === true,
-          embedding_base_url: e.config?.embedding?.embedding_base_url || '',
-          embedding_model_name: e.config?.embedding?.embedding_model_name || ''
-        },
-        rag: {
-          sliding_window_size: e.config?.rag?.sliding_window_size || 10,
-          rag_trigger_threshold: e.config?.rag?.rag_trigger_threshold || 3,
-          rag_retrieval_count: e.config?.rag?.rag_retrieval_count || 10,
-          rag_final_count: e.config?.rag?.rag_final_count || 5
-        },
-        context_window_kb: e.config?.context_window_kb || 512,
-        workspace: e.config?.workspace || '',
-        global_kb_agent_id: e.config?.global_kb_agent_id || 'ai-agent',
-        mem0_api_url: e.config?.mem0_api_url || 'http://localhost:8000',
-        use_global_rag: e.config?.use_global_rag === true || e.config?.use_global_rag === 'true',
-        use_external_kb: e.config?.use_external_kb === true || e.config?.use_external_kb === 'true',
-        agent: {
-          max_tool_iterations: e.config?.agent?.max_tool_iterations || 10,
-          temperature: e.config?.agent?.temperature ?? 1,
-          top_p: e.config?.agent?.top_p ?? 1,
-          max_retries: e.config?.agent?.max_retries ?? 5
-        },
-        default_headers: e.config?.default_headers || {},
-        questions: e.questions || []
-      }
-      applyConfiguredModel(e.config)
-      const dailyQuota = result.data.daily_quota
-      if (dailyQuota) {
-        const event = new CustomEvent('update-sidebar-info', { detail: { data: result.data } })
-        window.dispatchEvent(event)
-      }
-    }
-  })
-}
-
-function scrollToBottom() {
-  // 走 ChatMain 暴露的方法，尊重 userIsScrolling 用户滚动锁
-  nextTick(() => {
-    if (chatMainRef.value && typeof chatMainRef.value.scrollToBottom === 'function') {
-      chatMainRef.value.scrollToBottom()
-    }
-  })
-}
-
 // ==================== 鉴权 ====================
 // needLogin 为 true 时全屏遮罩登录页，阻断所有交互。
 const needLogin = ref(false)
@@ -1472,21 +951,19 @@ onMounted(async () => {
 
   // 标签页恢复时续播未完成的后台任务事件流
   const onVisibilityChange = () => {
-    if (document.hidden) { pendingReconnect = false; return }
-    if (!currentConversationId.value || !isSending.value) { pendingReconnect = false; return }
+    if (document.hidden) return
+    if (!currentConversationId.value || !isSending.value) return
     // 任务完成后不重连
     fetch('/api/chat/status?session_id=' + encodeURIComponent(currentConversationId.value), authOpts())
       .then(r => r.json())
       .then(data => {
         if (!data?.status || data.status === 'done' || data.status === 'error' || data.status === 'stopped') {
-          pendingReconnect = false
           return
         }
-        pendingReconnect = true
         console.log('[visibility] 页面恢复，续播事件流 cursor=' + getLastSeenEventId())
         followChatEvents(currentConversationId.value, getLastSeenEventId(), buildStreamHandlers(currentConversationId.value))
       })
-      .catch(() => { pendingReconnect = false })
+      .catch(() => {})
   }
   document.addEventListener('visibilitychange', onVisibilityChange)
   // 保留引用，用于 onUnmounted 清理
@@ -1506,15 +983,6 @@ onUnmounted(() => {
   }
   closeEventSource()
 })
-
-// ==================== Exposed ====================
-function scrollToBottomExposed() {
-  nextTick(() => {
-    if (chatMainRef.value && typeof chatMainRef.value.forceScrollToBottom === 'function') {
-      chatMainRef.value.forceScrollToBottom()
-    }
-  })
-}
 
 // ==================== Fullscreen ====================
 const isFullscreen = ref(false)
