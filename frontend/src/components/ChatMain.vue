@@ -899,4 +899,24 @@ export default {
   0%, 80%, 100% { transform: scale(0.6); opacity: 0.4; }
   40% { transform: scale(1); opacity: 1; }
 }
+
+/* P1-4 移动端断点 */
+@media (max-width: 768px) {
+  .chat-messages {
+    padding: 12px 10px 16px;
+  }
+
+  .streaming-block,
+  .todo-list {
+    max-width: 100%;
+    min-width: 0;
+  }
+}
+
+@media (max-width: 480px) {
+  .chat-messages {
+    padding: 8px 6px 12px;
+  }
+}
+
 </style>

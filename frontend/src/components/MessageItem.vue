@@ -868,7 +868,7 @@ export default {
 
 .tool-call.todo-card {
   width: auto;
-  min-width: 400px;
+  min-width: min(400px, 100%);
   max-width: 480px;
   background: #f0f4ff;
   border: 1px solid #c7d7fd;
@@ -967,5 +967,113 @@ export default {
   max-width: 90%;
   max-height: 90%;
   border-radius: 8px;
+}
+
+/* ===== P1-4 移动端断点 ===== */
+@media (max-width: 768px) {
+  .message {
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+
+  .message::before {
+    width: 28px;
+    height: 28px;
+    font-size: 11px;
+  }
+
+  .message-content,
+  .message-content.assistant-content {
+    max-width: 100%;
+    width: 100%;
+    min-width: 0;
+    padding: 8px 10px;
+  }
+
+  /* 图片与媒体自适应 */
+  .user-image {
+    max-width: 46vw;
+    max-height: 160px;
+  }
+
+  .user-media {
+    max-width: 78vw;
+    max-height: 200px;
+  }
+
+  .user-pdf {
+    max-width: 100%;
+    height: 300px;
+  }
+
+  .user-audio {
+    width: 100%;
+    max-width: 260px;
+  }
+
+  .user-file-link {
+    max-width: 100%;
+  }
+
+  /* 工具卡片 / 思考块全宽 */
+  .tool-call,
+  .think-section {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+  }
+
+  .tool-call.todo-card {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .tool-call-args pre,
+  .tool-result-content pre {
+    max-height: 200px;
+  }
+
+  /* 操作按钮横向滚动防溢出 */
+  .message-actions {
+    flex-wrap: wrap;
+    max-width: 100%;
+  }
+
+  .message-action-btn {
+    width: 32px;
+    height: 32px;
+  }
+}
+
+@media (max-width: 480px) {
+  .message::before {
+    width: 24px;
+    height: 24px;
+    font-size: 10px;
+  }
+
+  .user-image {
+    max-width: 60vw;
+    max-height: 130px;
+  }
+
+  .user-media {
+    max-width: 86vw;
+    max-height: 170px;
+  }
+
+  .user-pdf {
+    height: 240px;
+  }
+
+  .message-action-btn {
+    width: 34px;
+    height: 34px;
+  }
+
+  .image-preview {
+    max-width: 96%;
+    max-height: 82%;
+  }
 }
 </style>

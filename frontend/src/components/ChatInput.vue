@@ -1095,4 +1095,25 @@ export default {
 .upload-option:hover {
   background: #f9fafb;
 }
+
+/* P1-4 移动端断点：≤480px 弹出层不溢出屏幕 */
+@media (max-width: 480px) {
+  .custom-popover {
+    position: fixed;
+    left: 8px;
+    right: 8px;
+    bottom: calc(100% - var(--popover-avoid-top, 0px) + 8px);
+    max-width: calc(100vw - 16px);
+    min-width: 0;
+    width: auto;
+  }
+
+  .input-actions {
+    flex-wrap: wrap;
+  }
+
+  .upload-option:hover {
+    background: inherit;
+  }
+}
 </style>
