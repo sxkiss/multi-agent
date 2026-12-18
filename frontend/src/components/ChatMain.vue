@@ -189,7 +189,7 @@ import { sanitizeHtml } from '../utils/sanitize.js'
 
 export default {
   name: 'ChatMain',
-  components: { MessageItem, VirtualMessageList },
+  components: { VirtualMessageList },
   props: {
     messages: { type: Array, default: () => [] },
     isTyping: { type: Boolean, default: false },
