@@ -159,6 +159,12 @@
           </div>
         </div>
       </div>
+    <!-- P1-3：主题切换按钮（原 enhance.js DOM 注入，现组件化） -->
+    <button
+      class="theme-toggle-btn"
+      :title="theme === 'dark' ? '切换浅色' : '切换深色'"
+      @click="toggleTheme"
+    >{{ theme === 'dark' ? '☀️' : '🌙' }}</button>
     <LoginMask v-if="needLogin" @success="onLoginSuccess" />
   </div>
 </template>
@@ -169,6 +175,7 @@ import ChatSidebar from './components/ChatSidebar.vue'
 import ChatMain from './components/ChatMain.vue'
 import ChatInput from './components/ChatInput.vue'
 import LoginMask from './components/LoginMask.vue'
+import { useTheme } from './composables/useTheme.js'
 import { authOpts, authStatus, onUnauthorized, onForbidden, isCardToken, getToken } from './auth.js'
 
 // ==================== 独立部署 API 封装（不依赖宝塔面板 window.ai_tools）====================
@@ -309,6 +316,28 @@ if (['opencode', 'claude', 'codex', 'single'].includes(chatMode.value)) {
 watch(chatMode, (v) => { if (['opencode', 'claude', 'codex', 'single'].includes(v) && !ocBuiltinTemplates.value.length) loadOpencodeConfig() })
 const showModelPopover = ref(false)
 const showToolPopover = ref(false)
+
+// P1-3：主题切换（useTheme 模块级单例，替代 enhance.js DOM hack）
+const { theme, toggleTheme } = useTheme()
+
+// P1-3：全局键盘快捷键
+function handleGlobalKeydown(e) {
+  const mod = e.ctrlKey || e.metaKey
+  // Ctrl/Cmd+K：聚焦输入框
+  if (mod && e.key.toLowerCase() === 'k') {
+    e.preventDefault()
+    chatInputRef.value?.focusInput()
+  }
+  // Esc：关闭所有弹层
+  if (e.key === 'Escape') {
+    if (showModelPopover.value || showToolPopover.value) {
+      showModelPopover.value = false
+      showToolPopover.value = false
+    }
+  }
+}
+onMounted(() => document.addEventListener('keydown', handleGlobalKeydown))
+onUnmounted(() => document.removeEventListener('keydown', handleGlobalKeydown))
 const modelsLoading = ref(false)
 const toolsLoading = ref(false)
 const webSearchEnabled = ref(true)

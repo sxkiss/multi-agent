@@ -404,6 +404,12 @@ export default {
       return pendingAttachments.value
     }
 
+    function focusInput() {
+      if (textareaRef.value) {
+        textareaRef.value.focus()
+      }
+    }
+
     function clearAll() {
       for (const att of pendingAttachments.value) {
         if (att.previewUrl && att.previewUrl.startsWith('blob:')) {
@@ -537,7 +543,8 @@ export default {
     expose({
       getPendingAttachments,
       clearAll,
-      autoResizeTextarea
+      autoResizeTextarea,
+      focusInput
     })
 
     return {

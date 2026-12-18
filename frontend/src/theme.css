@@ -233,7 +233,7 @@ html[data-theme="dark"] .mode-status-bar,
 html[data-theme="dark"] .codex-bar { background: var(--bt-surface-2) !important; border-color: var(--bt-border) !important; color: var(--bt-text-2) !important; }
 
 /* ---------- 主题切换按钮 ---------- */
-#bt-theme-toggle {
+.theme-toggle-btn {
   position: fixed;
   right: 18px;
   bottom: 18px;
@@ -252,50 +252,12 @@ html[data-theme="dark"] .codex-bar { background: var(--bt-surface-2) !important;
   box-shadow: var(--bt-shadow);
   transition: all var(--bt-transition);
 }
-#bt-theme-toggle:hover {
+.theme-toggle-btn:hover {
   transform: translateY(-2px) scale(1.05);
   color: var(--bt-primary);
   border-color: var(--bt-primary);
   box-shadow: 0 6px 20px rgba(7, 193, 96, 0.25);
 }
-
-/* ---------- 快捷键提示 ---------- */
-#bt-shortcut-hint {
-  position: fixed;
-  right: 18px;
-  bottom: 68px;
-  z-index: 99999;
-  padding: 6px 10px;
-  border-radius: 8px;
-  background: rgba(31, 41, 55, 0.9);
-  color: #fff;
-  font-size: 12px;
-  opacity: 0;
-  transform: translateY(6px);
-  transition: all 0.25s;
-  pointer-events: none;
-}
-#bt-shortcut-hint.show { opacity: 1; transform: translateY(0); }
-
-/* ---------- 对话搜索框 ---------- */
-#bt-conv-search {
-  margin: 6px 10px 4px;
-  padding: 7px 10px;
-  border-radius: var(--bt-radius-sm);
-  border: 1px solid var(--bt-border);
-  background: var(--bt-surface-2);
-  color: var(--bt-text);
-  font-size: 13px;
-  width: calc(100% - 20px);
-  transition: all var(--bt-transition);
-}
-#bt-conv-search:focus {
-  outline: none;
-  border-color: var(--bt-primary);
-  box-shadow: 0 0 0 3px var(--bt-primary-soft);
-  background: var(--bt-surface);
-}
-#bt-conv-search::placeholder { color: var(--bt-text-3); }
 
 /* ---------- 消息操作按钮美化 ---------- */
 .message-action-btn {
