@@ -138,10 +138,11 @@ describe('sanitizeHtml - 图片 URL 改写', () => {
     expect(out).toContain('alt="图"')
   })
 
-  it('站内路径图片附带 localStorage 中的 token', () => {
+  it('站内路径图片 URL 不携带 token（P0-3：鉴权走懒签名/后端兼容）', () => {
     window.localStorage.setItem('bt_agent_token', 'jwt-token-123')
     const out = sanitizeHtml('<img src="/uploads/a.png">')
-    expect(out).toContain('token=jwt-token-123')
+    expect(out).toContain('/api/files/raw?path=')
+    expect(out).not.toContain('token=')
   })
 
   it('默认拒绝外链 https 图片', () => {

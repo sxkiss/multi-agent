@@ -1,5 +1,5 @@
 <template>
-  <div class="message" :class="msg.role">
+  <div ref="elRef" class="message" :class="msg.role">
     <!-- User message -->
     <template v-if="msg.role === 'user'">
       <div class="message-content">
@@ -280,9 +280,9 @@
 </template>
 
 <script>
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted, onUpdated } from 'vue'
 import { stripInlineThinking } from '../assistant-content.js'
-import { sanitizeHtml } from '../utils/sanitize.js'
+import { sanitizeHtml, signImageUrl } from '../utils/sanitize.js'
 
 export default {
   name: 'MessageItem',
@@ -294,6 +294,7 @@ export default {
   setup(props, { emit }) {
     const showPreview = ref(false)
     const previewSrc = ref('')
+    const elRef = ref(null)
 
     // Check for max_tool_iterations hint (agent finished with note)
     const hasToolLimitNote = computed(() => {
@@ -471,7 +472,20 @@ export default {
       previewSrc.value = ''
     }
 
+    // 懒签名（P0-3）：mounted/updated 后对本条消息内的站内图片换签名 URL
+    const signCache = new Map()
+    const signAllImages = () => {
+      if (elRef.value) {
+        elRef.value.querySelectorAll('img[src^="/api/files/raw?path="]').forEach(img => {
+          signImageUrl(img, signCache)
+        })
+      }
+    }
+    onMounted(signAllImages)
+    onUpdated(signAllImages)
+
     return {
+      elRef,
       showPreview,
       previewSrc,
       hasToolLimitNote,

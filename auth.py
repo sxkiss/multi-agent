@@ -918,6 +918,19 @@ def register_auth(app: FastAPI, base_dir: str) -> None:
         if request.method == "OPTIONS":
             return await call_next(request)
 
+        # P0-3：短时效签名 URL 放行——/api/files/raw 支持 ?sig=&exp= 鉴权，
+        # 用于 img/iframe 等无法携带 Authorization 头的场景（替代 ?token=，
+        # 避免 JWT 进入浏览器历史/访问日志/Referer）。签名校验见
+        # file_routes.verify_file_sig；校验不过仍落到下方 JWT 流程返回 401。
+        if path == "/api/files/raw" and request.query_params.get("sig"):
+            from file_routes import verify_file_sig
+            if verify_file_sig(
+                request.query_params.get("path", ""),
+                request.query_params.get("sig", ""),
+                request.query_params.get("exp", ""),
+            ):
+                return await call_next(request)
+
         token = extract_token(request)
         if not token or not verify_token(base_dir, token):
             return JSONResponse(
