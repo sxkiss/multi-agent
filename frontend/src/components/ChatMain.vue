@@ -186,6 +186,7 @@ import { authOpts } from '../auth.js'
 // P1-2: 消息渲染已由 VirtualMessageList 承载（内部引用 MessageItem）
 import VirtualMessageList from './VirtualMessageList.vue'
 import { stripInlineThinking } from '../assistant-content.js'
+import { copyTextToClipboard } from '../utils/clipboard.js'
 import { sanitizeHtml } from '../utils/sanitize.js'
 
 export default {
@@ -370,18 +371,7 @@ export default {
 
     async function copyContent(text) {
       try {
-        if (navigator.clipboard) {
-          await navigator.clipboard.writeText(text)
-        } else {
-          const ta = document.createElement('textarea')
-          ta.value = text
-          ta.style.position = 'fixed'
-          ta.style.opacity = '0'
-          document.body.appendChild(ta)
-          ta.select()
-          document.execCommand('copy')
-          document.body.removeChild(ta)
-        }
+        await copyTextToClipboard(text)
         if (window.layer) window.layer.msg('复制成功', { icon: 1 })
       } catch (e) {
         if (window.layer) window.layer.msg('复制失败', { icon: 2 })
