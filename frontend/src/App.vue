@@ -127,7 +127,7 @@
         :models-loading="modelsLoading"
         :tools-loading="toolsLoading"
         :is-sending="isSending"
-        @send-message="sendMessage"
+        @send-message="handleOutgoingMessage"
         @stop-message="stopMessage"
         @remove-selected-tool="removeSelectedTool"
         @select-model="selectModel"
@@ -982,6 +982,12 @@ function buildStreamHandlers(sessionId) {
       scrollToBottom()
     },
   }
+}
+
+// 发送入口：忙时进入消息队列，空闲时直接发起后台任务
+function handleOutgoingMessage(text) {
+  if (isSending.value) enqueueMessage(text)
+  else sendMessage(text)
 }
 
 // ==================== Send message ====================

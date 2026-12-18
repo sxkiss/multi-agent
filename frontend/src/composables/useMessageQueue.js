@@ -118,6 +118,7 @@ function createMessageQueue(deps) {
     saveQueue,
     restoreQueue,
     enqueueMessage,
+    sessionLabel,
     removeFromQueue,
     clearQueue,
     markInitialRestoreDone,

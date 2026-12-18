@@ -43,7 +43,7 @@ function createBackgroundChat(deps) {
   }
 
   // 通用 SSE 行处理器：缓冲跨 chunk 残余行；捕获 id:（断点续传）/ event: / data:
-  function createSSEProcessor(handlers) {
+  function createSSEProcessor(sessionId, handlers) {
     let buffer = ''
     let currentEventType = null
     let lastEventId = -1
@@ -333,7 +333,7 @@ function createBackgroundChat(deps) {
       currentStreamController = null
     }
 
-    const processor = createSSEProcessor(handlers)
+    const processor = createSSEProcessor(sessionId, handlers)
     const MAX_RESUME = 5
     let resumeCount = 0
     let cursor = fromLastId
