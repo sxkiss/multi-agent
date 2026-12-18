@@ -20,9 +20,8 @@ export default [
       }
     },
     rules: {
-      // P0-5 首轮 eslint 共 9 error / 51 warning：9 error 全部落在历史业务源码中
-      // （App.vue 的 isMine/parsedArgs、ChatInput 的 mi、ChatMain 全角空格、
-      //  MessageItem 的 text、main.js 的 opts2 等）。
+      // P0-5 首轮 eslint 共 9 error / 51 warning：error 全部落在历史业务源码
+      // （App.vue 的 isMine/parsedArgs、main.js 的 opts2、vite.config 的 __dirname 等）。
       // 为避免夹带其他子任务(P0-1/2/3)文件、不大改业务逻辑，首轮统一降为 warning，
       // 保证 lint 不阻断 CI；后续由各业务专项任务逐条收敛再升回 error。
       'no-unused-vars': 'warn',
