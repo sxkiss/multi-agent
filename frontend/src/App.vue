@@ -534,9 +534,6 @@ watch(isSending, (running) => {
   }
 })
 
-// loadConversation 请求序号，防止快速切换会话时旧响应覆盖新会话
-let loadConversationSeq = 0
-
 function getPendingAttachments() {
   // Get actual pending attachments from ChatInput component
   const input = chatInputRef.value
@@ -547,12 +544,15 @@ function getPendingAttachments() {
 }
 
 // 重进页面时：若该会话的后台任务仍在运行，订阅事件流续播剩余输出
+// 注：seq 由 useConversations 的 loadConversationSeq 传入（重构前两者同作用域，
+// 拆分后 App.vue 侧的副本永远是 0，死比较会挡掉全部恢复——此处只保留 isSending 守卫，
+// 竞态由 useConversations 在调用前用自己的 seq 保证）
 async function resumeRunningJobIfAny(sessionId, seq) {
   try {
     const res = await fetch(`/api/chat/status?session_id=${encodeURIComponent(sessionId)}`, authOpts())
     const result = await res.json()
     if (!result.status || !result.data?.running) return
-    if (seq !== loadConversationSeq || isSending.value) return
+    if (isSending.value) return
 
     // 以服务端记录的任务起始时间校准耗时（刷新不归零）
     // 优先取顶层 elapsed；兼容旧后端时回退到 jobs 中仍在运行任务的 elapsed
