@@ -13,6 +13,7 @@
       @copy="$emit('copy', $event)"
       @regenerate="$emit('regenerate', item.idx)"
       @delete="$emit('deleteMessage', item.idx)"
+      @edit="$emit('edit', item.idx)"
       @toggle-think="$emit('toggleThink', item.idx)"
       @send-continue="$emit('sendContinue')"
     />
@@ -57,7 +58,7 @@ export default {
     messages: { type: Array, default: () => [] },
     isLastAssistant: { type: Function, required: true }
   },
-  emits: ['copy', 'regenerate', 'deleteMessage', 'toggleThink', 'sendContinue'],
+  emits: ['copy', 'regenerate', 'deleteMessage', 'edit', 'toggleThink', 'sendContinue'],
   setup(props) {
     const rootRef = ref(null)
 

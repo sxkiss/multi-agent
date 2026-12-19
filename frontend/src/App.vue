@@ -28,6 +28,7 @@
         @suggestion-click="handleSuggestionClick"
         @regenerate="regenerateMessage"
         @delete-message="handleDeleteMessage"
+        @edit-message="handleEditMessage"
         @send-continue="handleSendContinue"
       />
       <!-- 任务执行状态栏 -->
@@ -790,6 +791,15 @@ function handleDeleteMessage(index) {
   })
 }
 
+function handleEditMessage(index) {
+  const msg = currentMessages.value[index]
+  if (msg?.role !== 'user') return
+  const text = typeof msg.content === 'string' ? msg.content : ''
+  if (text) inputMessage.value = text
+  msg.edited = true
+  nextTick(() => chatInputRef.value?.focusInput())
+}
+
 function handleSendContinue() {
   inputMessage.value = '继续'
   // Trigger send on next tick
@@ -1312,7 +1322,7 @@ function toggleFullscreen() {
   }
   .chat-sidebar .top-actions { width: 100%; padding: 4px 0; }
   .chat-sidebar .history-list { display: none; }
-  .chat-sidebar .sidebar-body { display: none; }
+  .chat-sidebar .sidebar-footer { padding: 6px 8px; }
 
   /* 主区域全宽 */
   .chat-main-area { flex: 1 !important; min-width: 0 !important; }

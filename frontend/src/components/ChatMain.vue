@@ -64,6 +64,7 @@
         @copy="handleCopy"
         @regenerate="(i) => $emit('regenerate', $event)"
         @delete="(i) => $emit('deleteMessage', $event)"
+        @edit="(i) => $emit('editMessage', $event)"
         @toggle-think="toggleThink($event)"
         @send-continue="$emit('sendContinue')"
       />
@@ -199,7 +200,7 @@ export default {
     streamingThinkCollapsed: { type: Boolean, default: false },
     suggestions: { type: Array, default: () => [] }
   },
-  emits: ['update:streamingThinkCollapsed', 'suggestionClick', 'regenerate', 'deleteMessage', 'sendContinue', 'copy', 'toggleThink'],
+  emits: ['update:streamingThinkCollapsed', 'suggestionClick', 'regenerate', 'deleteMessage', 'editMessage', 'sendContinue', 'copy', 'toggleThink'],
   setup(props, { expose, emit }) {
     const chatMessagesRef = ref(null)
     const vmlRef = ref(null)

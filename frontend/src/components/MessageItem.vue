@@ -49,6 +49,7 @@
           class="user-text"
           v-html="renderTextWithFileTags(getUserMessageText())"
         ></div>
+        <span v-if="msg.edited" class="edited-badge">已编辑</span>
         <!-- legacy: user images from content (old messages) -->
         <div v-if="!getUserAttachments().length && getUserMessageImages().length > 0" class="user-images">
           <img
@@ -62,6 +63,12 @@
         </div>
         <!-- User actions -->
         <div class="message-actions user-actions">
+          <button class="message-action-btn edit-btn" title="编辑并重发" @click="$emit('edit')">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M12 20h9"></path>
+              <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"></path>
+            </svg>
+          </button>
           <button class="message-action-btn" title="复制" @click="handleUserCopy">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
@@ -290,7 +297,7 @@ export default {
     msg: { type: Object, default: () => ({}) },
     isLastAssistant: { type: Boolean, default: false }
   },
-  emits: ['copy', 'regenerate', 'delete', 'toggleThink', 'sendContinue'],
+  emits: ['copy', 'regenerate', 'delete', 'edit', 'toggleThink', 'sendContinue'],
   setup(props, { emit }) {
     const showPreview = ref(false)
     const previewSrc = ref('')
@@ -681,6 +688,18 @@ export default {
 
 .user-actions {
   justify-content: flex-end;
+}
+
+.edited-badge {
+  display: inline-block;
+  margin-top: 4px;
+  padding: 1px 6px;
+  border: 1px solid var(--bt-border, #e5e7eb);
+  border-radius: 8px;
+  background: var(--bt-surface-2, #f9fafb);
+  color: var(--bt-text-3, #9ca3af);
+  font-size: 11px;
+  line-height: 1.4;
 }
 
 .message-action-btn {
