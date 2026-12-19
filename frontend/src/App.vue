@@ -477,11 +477,13 @@ const {
   chatMainRef,
   apiGet,
   apiPost,
-  abortCurrentRequest,
+  // abortCurrentRequest 在下方 createBackgroundChat 解构后才存在（TDZ），
+  // 这里必须懒求值，setup 期直接引用会 ReferenceError 导致整页空白
+  abortCurrentRequest: (...args) => abortCurrentRequest(...args),
   clearThinkingTimer,
   markInitialRestoreDone,
   processQueue,
-  resumeRunningJobIfAny,
+  resumeRunningJobIfAny: (...args) => resumeRunningJobIfAny(...args),
 })
 
 // ==================== 后台任务式对话 ====================
