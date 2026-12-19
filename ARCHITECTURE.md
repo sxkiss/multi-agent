@@ -4,7 +4,6 @@
 
 > 项目：Multi-agent —— 通用型多智能体协作平台（集团模式）
 > 版本基准：2026-12-19 · 服务端口 9876 · systemd 单元 `multi-agent.service`
-> 配套文档：`REVIEW.md`（历次审核与修复记录）
 
 ---
 
@@ -17,7 +16,7 @@ Boss（用户）——只下达目标
    └─ 经理 Manager——拆解计划 · 分派 · 汇总交付（主对话）
         ├─ 各部门 Departments（调研/研发/运维/测试/审核/财务…可自定义）
         │    └─ 成员 Members——每个成员自带专属工具集与系统提示词
-        └─ 能力底座：80+ 内置工具 / 技能(Skill) / MCP / RAG / 定时任务
+        └─ 能力底座：40+ 内置工具 / 300+ 技能(Skill) / MCP / RAG / 定时任务
 ```
 
 技术栈：FastAPI + uvicorn（后端）· Vue3 + Vite（前端）· OpenAI 兼容协议（任意网关）。
@@ -72,7 +71,7 @@ Boss（用户）——只下达目标
 │   ├── [prompts/](./prompts/INDEX.md)      # 系统提示词模板
 │   └── [mcp/](./mcp/INDEX.md)              # MCP 配置文件
 ├── [chat_client/](./chat_client/INDEX.md)  # Agent 核心运行时
-│   └── [tools/](./chat_client/tools/INDEX.md) # 80+ 内置工具实现
+│   └── [tools/](./chat_client/tools/INDEX.md) # 40+ 内置工具实现
 ├── [agents/](./agents/INDEX.md)            # 预置 Agent（面板兼容）
 ├── [frontend/src/](./frontend/src/INDEX.md) # Vue3 前端源码
 │   └── [components/](./frontend/src/components/INDEX.md) # UI 组件
@@ -237,7 +236,7 @@ watcher：10s 轮询各 watch 文件 mtime，变更自动重载对应目标。
 
 ---
 
-## 10. API 一览（110 端点，完整路由表见 [API.md](./API.md)）
+## 10. API 一览（130+ 端点，完整路由表见 [API.md](./API.md)）
 
 ```
 对话     POST /api/chat/start · GET /api/chat/events · GET /api/chat/status · POST /api/chat/stop
@@ -297,9 +296,8 @@ kill $(systemctl show multi-agent.service -p MainPID --value)   # 5s 后自动�
 
 ## 13. 已知限制与路线图
 
-- 无依赖工具并行执行（当前串行，需设计前端事件顺序）
+- 工具场景化自动裁剪（全量下发致首 token 延迟偏高；可用 `tool_parallel_enabled` 控制并行）
 - 熔断半开机制未实现
-- 工具场景化自动裁剪（80+ 全下发致首 token 延迟偏高；可在设置隐藏冗余 MCP 缓解）
 - hierarchical 模式为单层经理；多层嵌套待定
 - 定时任务的 REST/UI 未接前端（工具已可用）
 - `ai_agent_legacy_*` 已删除；`.server.pid` 为历史残留可忽略

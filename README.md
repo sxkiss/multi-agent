@@ -43,7 +43,7 @@ https://github.com/sxkiss/multi-agent/blob/main/docs/media/intro.mp4
 ## 目录结构
 
 ```
-bt/
+multi-agent/
 ├── web_server.py          # 后端入口（FastAPI 应用）
 ├── config.json            # 运行时配置（skills_dir 等）
 ├── chat_client/           # Agent 核心：会话、技能、工具、热重载
@@ -52,7 +52,7 @@ bt/
 │   └── tools/             # 内置工具集（终端/文件/浏览器/看图/媒体/任务等）
 ├── skills/                # 技能目录（相对路径，可配 skills_dir 切换）
 ├── frontend/              # 前端源码（Vue 3 + Vite）
-├── static/                # 前端入口页面（assets/ 为构建产物，git 忽略）
+├── static/                # 前端入口页面（index.html/sw.js/manifest + assets/ 构建产物）
 ├── sessions/              # 会话数据（运行时生成）
 ├── logs/                  # 运行日志（运行时生成）
 └── requirements.txt       # Python 依赖
@@ -90,7 +90,7 @@ npm install
 npm run build          # 产物在 frontend/dist/ + 自动同步到 ../index.html 与 ../static/
 ```
 
-注意：`static/assets/`（哈希后的 JS/CSS 产物）被 git 忽略；`static/index.html` 等入口页面入库。
+注意：构建产物文件名固定（`static/assets/index.js`、`index.css`，无 hash）并随仓库入库；`static/index.html`、`sw.js`、`manifest.webmanifest` 同样入库。
 
 ## 配置说明（config.json）
 

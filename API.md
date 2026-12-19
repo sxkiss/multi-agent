@@ -180,7 +180,7 @@ GET /api/chat?session_id=<sid>&job=<job_key>
 ```
 
 **行为：**
-- `strict_tools = False`，自动加载全部 80+ 内置工具
+- `strict_tools = False`，自动加载全部 40+ 内置工具
 - 提示词来源优先级：`system_prompt` > `template` > config.json 默认提示词
 - 工具集覆盖：文件操作、系统管理、网络检测、网站管理、Docker、数据库、mem0 记忆、看图、浏览器、媒体发送等
 - 启用技能摘要注入（自动发现技能）
