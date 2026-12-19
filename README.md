@@ -37,8 +37,8 @@ https://github.com/sxkiss/multi-agent/blob/main/docs/media/intro.mp4
 | 部分 | 技术 |
 |------|------|
 | 后端 | Python 3.12 · FastAPI · Uvicorn · openai SDK 3.x |
-| 前端 | Vue 3 · Vite 5 · marked |
-| 部署 | systemd（bt-agent.service） |
+| 前端 | Vue 3 · Vite 5 · marked · PWA（manifest + Service Worker） |
+| 部署 | systemd（multi-agent.service） |
 
 ## 目录结构
 
@@ -77,7 +77,7 @@ python3 -m venv .venv
 # 参考配置：
 #   WorkingDirectory=<项目根目录>
 #   ExecStart=<项目根目录>/.venv/bin/python -m uvicorn web_server:app --host 0.0.0.0 --port 9876
-sudo systemctl daemon-reload && sudo systemctl restart bt-agent.service
+sudo systemctl daemon-reload && sudo systemctl restart multi-agent.service
 ```
 
 ## 前端构建
@@ -100,6 +100,8 @@ npm run build          # 产物在 frontend/dist/ + 自动同步到 ../index.htm
 | `workspace` | Agent 工作区，留空则用项目根目录 | ✅ |
 | `mcp_config_path` | MCP 配置文件路径 | ✅ |
 | `server.port` | 服务端口（默认 9876） | - |
+| `context_window_kb` | 上下文窗口（单位 K tokens），轮间压缩按 90%/95%/97% 渐进触发 | - |
+| `use_global_rag` / `use_session_rag` | 全局 RAG / 会话级 RAG 开关（会话级默认跟随全局） | - |
 
 示例：
 
@@ -127,12 +129,16 @@ npm run build          # 产物在 frontend/dist/ + 自动同步到 ../index.htm
 - **专家库**：自动发现 `experts/` 目录，按需加载专家人格。
 - **MCP 市场**：浏览/安装第三方 MCP 服务器，扩展工具生态。
 - **集团模式**：Boss → 经理 → 部门 → 成员，子代理并行执行，组织自我扩张。
+- **Prompt 缓存优化**：稳定 system 前缀 + 临时消息改 user 角色 + 参考资料移末尾，缓存命中率可到 99%+。
+- **Token 用量面板**：侧边栏抽屉展示最近 7 天用量（含 cached_tokens 缓存命中），数据源 `/api/v2/usage/*`。
+- **消息编辑重发**：用户消息可编辑后回填输入框重发，带"已编辑"标记。
+- **PWA / 无障碍**：manifest + 最小 Service Worker 可安装；可访问名 / landmark / 折叠语义 / 键盘可达基线。
 
 ## 常用目录
 
 - `sessions/` — 会话记录（运行时数据）
 - `logs/` — 运行日志
-- `static/` — 前端入口页面（`static/index.html` 等入库）；`static/assets/` 为哈希构建产物（git 忽略）
+- `static/` — 前端入口页面（`static/index.html`、`static/sw.js`、`static/manifest.webmanifest` 等入库）；`static/assets/` 为构建产物（固定文件名 `index.js`/`index.css`）
 
 ## 相关文档
 

@@ -6,7 +6,7 @@
 - 项目：Multi-agent —— 通用型多智能体协作平台
 - 工作目录：`<项目根目录>`（部署时由 systemd `WorkingDirectory` 指定）
 - 服务端口：9876
-- 系统单元：`bt-agent.service`
+- 系统单元：`multi-agent.service`
 
 ## 关键规则（必须遵守）
 1. **安全第一**：执行危险命令前必须与用户确认
@@ -27,7 +27,7 @@
   - codex 工作目录 ✅、历史 ✅；但历史列表点击续聊因 session_id 为 rollout-文件名、
     run_codex_chat 只认纯 UUID → 每次新建会话（丢上下文）❌
   - native group/early single 历史 workspace 多为空（历史遗留）
-- **2026-09-19** 修复 3 处并重启 bt-agent.service（注意：系统单元是 `bt-agent.service`，非文档中的 multi-agent.service）：
+- **2026-09-19** 修复 3 处并重启 multi-agent.service（注意：系统单元是 `multi-agent.service`）：
   1. `chat_client/codex_bridge.py:196` 续聊判定改为 `re.search` 提取 rollout 文件名末尾 UUID → 历史列表点击可真正 resume
   2. `chat_client/claude_bridge.py:query_claude_sessions` 跳过 `/subagents/` 目录 → 列表只剩主会话
   3. `chat_client/opencode_bridge.py:query_history` 残留 `slug AS directory` → 改为 `directory`

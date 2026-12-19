@@ -476,9 +476,9 @@ GET /api/chat/events?session_id=xxx&job=xxx&last_id=42
 
 | 方法 | 路径 | 说明 |
 |------|------|------|
-| POST | `/api/v2/usage/record` | 记录用量 |
-| GET | `/api/v2/usage/summary` | 用量汇总 |
-| GET | `/api/v2/usage/ledger` | 用量明细账本 |
+| POST | `/api/v2/usage/record` | 记录用量（含 cached_tokens） |
+| GET | `/api/v2/usage/summary` | 用量汇总；`window=today\|yesterday\|last_7d\|last_30d\|all\|day:YYYY-MM-DD\|range:A:B`，`granularity=total\|by_day\|by_model` |
+| GET | `/api/v2/usage/ledger` | 用量明细账本；`limit`、`window` 参数 |
 | GET | `/api/v2/gateway/channels` | 网关通道列表 |
 | GET | `/api/v2/gateway/status` | 网关状态 |
 | GET | `/api/v2/gateway/templates` | 网关模板 |
@@ -563,7 +563,14 @@ GET /api/chat/events?session_id=xxx&job=xxx&last_id=42
   "api_base_url": "http://127.0.0.1:3333/v1",
   "api_key": "...",
   "default_model": "auto",
-  "context_window_kb": 512,        // 上下文窗口 (KB)，轮间压缩阈值 90%/95%/97% 渐进
+  "context_window_kb": 700,        // 上下文窗口 (K tokens)，轮间压缩阈值 90%/95%/97% 渐进
+  "use_global_rag": true,          // 全局 RAG 开关
+  "use_session_rag": null,         // 会话级 RAG 开关（null 跟随 use_global_rag）
+  "inflight_trigger_ratio": 0.85,  // 单轮内闸门触发比例
+  "inflight_target_ratio": 0.6,    // 单轮内闸门目标比例
+  "inflight_keep_recent_tools": 6, // 保留最近 N 条工具结果
+  "inflight_keep_recent_rounds": 8,// 整轮丢弃时保留轮数
+  "inflight_keep_recent_msgs": 80, // 至少保留最近消息条数
   "inflight_compress": true,       // 单轮内上下文闸门：工具循环中超出预算时精简旧工具结果
   "inflight_keep_recent_tools": 6, // 闸门保留最近 N 条工具结果不精简
   "tool_result_archive": true,     // 工具结果超阈值时精简+归档（可 ReadToolArchive 召回）
