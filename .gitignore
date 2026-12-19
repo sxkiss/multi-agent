@@ -198,3 +198,6 @@ docs/*CodeArts*.md
 
 # Hermes 本地运行时缓存/副本（不入库）
 .hermes/
+
+# 运行时记忆（不入库）
+memories/
