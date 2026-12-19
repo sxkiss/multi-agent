@@ -38,6 +38,21 @@ from .tools import PROJECT_ROOT
 
 logger = logging.getLogger(__name__)
 
+_TOOLS_SNAPSHOT_LOCK = threading.Lock()
+_TOOLS_SNAPSHOT: dict[str, dict[str, Any]] = {}
+
+
+def _cached_tokens_from_usage(usage: Any) -> int:
+    details = getattr(usage, "prompt_tokens_details", None)
+    if details is None and isinstance(usage, dict):
+        details = usage.get("prompt_tokens_details")
+    if details is None:
+        return 0
+    if isinstance(details, dict):
+        return int(details.get("cached_tokens") or 0)
+    return int(getattr(details, "cached_tokens", 0) or 0)
+
+
 from chat_client.agent_utils import (
     estimate_tokens,
     BINARY_EXTENSIONS,
@@ -254,9 +269,10 @@ class Agent:
         ).strip().lower()
         self.thinking = self.config.get("thinking", _agent_cfg.get("thinking", False))
         self.web_search = self.config.get("web_search", _agent_cfg.get("web_search", False))
-        # Responses prompt caching：以 model_name 为稳定 key，命中同一模型的历史缓存
+        # Responses prompt caching：优先使用会话级稳定 key，缺失时回退配置与模型名
         self._responses_prompt_cache_key = (
-            self.config.get("prompt_cache_key")
+            self.session_id
+            or self.config.get("prompt_cache_key")
             or (_agent_cfg.get("prompt_cache_key") if isinstance(_agent_cfg.get("prompt_cache_key"), str) else None)
             or (self.model_name or "bt-responses")
         )
@@ -1103,6 +1119,25 @@ Here is some useful information about the environment you are running in:
             
             # 工具配置：首次迭代只用用户指定工具（避免 GLM 因工具过多混淆）
             def _build_tools(enabled_ids):
+                from .tools import get_unlocked_builtin_tools, get_unlocked_mcp_tools
+
+                _unlocked_mcp = get_unlocked_mcp_tools(self.session_id)
+                _unlocked_builtin = get_unlocked_builtin_tools(self.session_id)
+                _always = set(self.config.get("mcp_defer_always_include") or [])
+                _signature = (
+                    tuple(sorted(enabled_ids or ())),
+                    tuple(sorted(_unlocked_mcp)),
+                    tuple(sorted(_unlocked_builtin)),
+                    bool(self._mcp_loaded),
+                    self._mcp_defer_enabled(),
+                    tuple(sorted(_always)),
+                    len(registry._schemas),
+                )
+                with _TOOLS_SNAPSHOT_LOCK:
+                    _snapshot = _TOOLS_SNAPSHOT.get(self.session_id)
+                    if _snapshot is not None and _snapshot["signature"] == _signature:
+                        return list(_snapshot["tools"])
+
                 t = registry.get_openai_tools(enabled_ids=enabled_ids)
 
                 # MCP 工具单独处理（内置工具已由 registry 返回）。
@@ -1120,9 +1155,7 @@ Here is some useful information about the environment you are running in:
                     mcp_tools = mcp_client.get_tool_schemas()
 
                     if mcp_tools and self._mcp_defer_enabled():
-                        from .tools import get_unlocked_mcp_tools
-                        _unlocked = get_unlocked_mcp_tools(self.session_id)
-                        _always = set(self.config.get("mcp_defer_always_include") or [])
+                        _unlocked = _unlocked_mcp
                         _keep = _unlocked | _always
                         _before = len(mcp_tools)
 
@@ -1147,6 +1180,18 @@ Here is some useful information about the environment you are running in:
                     # 过滤+合并后仍需去重：内置与 MCP 同名工具可能在过滤后再次共存，
                     # 上游不接受同名顶层工具（400 duplicate tool name → 503）。
                     t = registry.dedup_tools(t)
+
+                with _TOOLS_SNAPSHOT_LOCK:
+                    _prev = _TOOLS_SNAPSHOT.get(self.session_id)
+                    _TOOLS_SNAPSHOT[self.session_id] = {
+                        "signature": _signature,
+                        "tools": list(t),
+                    }
+                if _prev is not None and _prev["signature"] != _signature:
+                    logger.info(
+                        "[ToolSnapshot] session=%s 工具快照更新（unlocked=%d tools=%d）",
+                        str(self.session_id)[:20], len(_unlocked_mcp), len(t),
+                    )
                 return t
 
             # 构建工具列表：使用 enabled_tools（已排除集团工具）而非 _build_tools(None)（返回全部工具含 RunCrew）
@@ -1179,7 +1224,8 @@ Here is some useful information about the environment you are running in:
             total_usage = {
                 "total_tokens": 0,
                 "input_tokens": 0,
-                "output_tokens": 0
+                "output_tokens": 0,
+                "cached_tokens": 0,
             }
             last_message_id = ""
             while iteration_count < self.max_tool_iterations:
@@ -1243,6 +1289,12 @@ Here is some useful information about the environment you are running in:
 
                 attempt = 0
                 yielded_content = ""  # 本轮所有尝试中已实时推送给前端、不可撤回的正文
+                round_usage = {
+                    "total_tokens": 0,
+                    "input_tokens": 0,
+                    "output_tokens": 0,
+                    "cached_tokens": 0,
+                }
                 while True:
                     attempt += 1
                     tool_call_chunks = {}
@@ -1292,9 +1344,18 @@ Here is some useful information about the environment you are running in:
                             # 结束判断
                             if not chunk.choices:
                                 if chunk.usage:
-                                     total_usage["total_tokens"] += chunk.usage.total_tokens
-                                     total_usage["input_tokens"] += chunk.usage.prompt_tokens
-                                     total_usage["output_tokens"] += chunk.usage.completion_tokens
+                                     _u_total = chunk.usage.total_tokens
+                                     _u_input = chunk.usage.prompt_tokens
+                                     _u_output = chunk.usage.completion_tokens
+                                     _u_cached = _cached_tokens_from_usage(chunk.usage)
+                                     total_usage["total_tokens"] += _u_total
+                                     total_usage["input_tokens"] += _u_input
+                                     total_usage["output_tokens"] += _u_output
+                                     total_usage["cached_tokens"] += _u_cached
+                                     round_usage["total_tokens"] += _u_total
+                                     round_usage["input_tokens"] += _u_input
+                                     round_usage["output_tokens"] += _u_output
+                                     round_usage["cached_tokens"] += _u_cached
                                      last_message_id = chunk.id
                                 continue
 
@@ -1397,6 +1458,10 @@ Here is some useful information about the environment you are running in:
                         # 断流/异常一律重新请求：不续写、不结束本轮，直到成功或达重试上限。
                         # 重新请求不携带任何已输出正文，因此不会重复，也不丢结果。
                         continue
+                _cache_input = int(round_usage.get("input_tokens") or 0)
+                _cache_cached = int(round_usage.get("cached_tokens") or 0)
+                _cache_pct = (_cache_cached / _cache_input * 100.0) if _cache_input > 0 else 0.0
+                logger.info("[Cache] input=%d cached=%d (%.1f%%)", _cache_input, _cache_cached, _cache_pct)
                 # 如果这一轮有内容，累加到最终响应
                 if current_response_content:
                     full_response_content = current_response_content
@@ -1497,6 +1562,7 @@ Here is some useful information about the environment you are running in:
                             input_tokens=int(total_usage.get("input_tokens") or 0),
                             output_tokens=int(total_usage.get("output_tokens") or 0),
                             total_tokens=int(total_usage.get("total_tokens") or 0),
+                            cached_tokens=int(total_usage.get("cached_tokens") or 0),
                             source="chat",
                         )
                     except Exception:  # noqa: BLE001
@@ -2551,9 +2617,6 @@ Here is some useful information about the environment you are running in:
             """委托到模块级 estimate_tokens（工具循环内的压缩闸门共用同一实现）。"""
             return estimate_tokens(text)
 
-        if context_str:
-            system_prompt += f"\n\n[History Context (Time-Ordered)]:\n{context_str}"
-
         window = self.memory.get_sliding_window()
         # 获取完整历史用于压缩（参考 opencode：压缩完整历史而非滑动窗口）
         full_history = self.memory.get_full_history()
@@ -2895,6 +2958,18 @@ Here is some useful information about the environment you are running in:
                 # thinking 模式允许时保留
                 m["reasoning_content"] = reconstructed["reasoning_content"]
             messages.append(m)
+
+        if context_str:
+            context_msg = {"role": "user", "content": f"[参考资料]\n{context_str}"}
+            last_user_idx = -1
+            for i in range(len(messages) - 1, -1, -1):
+                if messages[i].get("role") == "user":
+                    last_user_idx = i
+                    break
+            if last_user_idx >= 0:
+                messages.insert(last_user_idx, context_msg)
+            else:
+                messages.append(context_msg)
 
         # 清理历史消息中非法 JSON 的 tool_calls，防止 API 400 错误
         return self._sanitize_messages_for_api(messages)

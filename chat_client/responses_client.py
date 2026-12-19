@@ -261,14 +261,30 @@ def _chunk(*, content: str | None = None, reasoning: str | None = None,
     return _ns(choices=[_ns(delta=delta)], usage=None, id=cid)
 
 
+def _usage_field(usage: Any, name: str) -> Any:
+    if isinstance(usage, dict):
+        return usage.get(name)
+    return getattr(usage, name, None)
+
+
+def _cached_tokens(usage: Any) -> int:
+    details = _usage_field(usage, "input_tokens_details")
+    if details is None:
+        return 0
+    if isinstance(details, dict):
+        return int(details.get("cached_tokens") or 0)
+    return int(getattr(details, "cached_tokens", 0) or 0)
+
+
 def _usage_chunk(usage: Any, cid: str | None) -> SimpleNamespace:
     if usage is None:
         mapped = None
     else:
         mapped = _ns(
-            total_tokens=getattr(usage, "total_tokens", 0) or 0,
-            prompt_tokens=getattr(usage, "input_tokens", 0) or 0,
-            completion_tokens=getattr(usage, "output_tokens", 0) or 0,
+            total_tokens=_usage_field(usage, "total_tokens") or 0,
+            prompt_tokens=_usage_field(usage, "input_tokens") or 0,
+            completion_tokens=_usage_field(usage, "output_tokens") or 0,
+            prompt_tokens_details={"cached_tokens": _cached_tokens(usage)},
         )
     return _ns(choices=[], usage=mapped, id=cid)
 

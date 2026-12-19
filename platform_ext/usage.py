@@ -71,6 +71,7 @@ def record_usage(
     input_tokens: int = 0,
     output_tokens: int = 0,
     total_tokens: int = 0,
+    cached_tokens: int = 0,
     source: str = "chat",
 ) -> None:
     """追加一条用量记录到 ledger（线程安全，失败静默）。"""
@@ -84,6 +85,7 @@ def record_usage(
         "input_tokens": max(0, input_tokens),
         "output_tokens": max(0, output_tokens),
         "total_tokens": max(0, total_tokens) or (max(0, input_tokens) + max(0, output_tokens)),
+        "cached_tokens": max(0, cached_tokens),
         "source": source,
         "cost_usd": _estimate_cost({
             "model": model, "input_tokens": input_tokens, "output_tokens": output_tokens,
@@ -149,14 +151,15 @@ def _parse_window(window: str) -> tuple[int, int] | None:
 def _summarize(rows: list[dict[str, Any]], granularity: str) -> dict[str, Any]:
     total_in = sum(r.get("input_tokens") or 0 for r in rows)
     total_out = sum(r.get("output_tokens") or 0 for r in rows)
+    total_cached = sum(r.get("cached_tokens") or 0 for r in rows)
     total_all = sum(r.get("total_tokens") or 0 for r in rows)
     cost = round(sum(r.get("cost_usd") or 0 for r in rows), 6)
     calls = len(rows)
     by_model: dict[str, dict[str, Any]] = defaultdict(
-        lambda: {"calls": 0, "input_tokens": 0, "output_tokens": 0, "total_tokens": 0, "cost_usd": 0.0}
+        lambda: {"calls": 0, "input_tokens": 0, "output_tokens": 0, "cached_tokens": 0, "total_tokens": 0, "cost_usd": 0.0}
     )
     by_day: dict[str, dict[str, Any]] = defaultdict(
-        lambda: {"calls": 0, "input_tokens": 0, "output_tokens": 0, "total_tokens": 0, "cost_usd": 0.0}
+        lambda: {"calls": 0, "input_tokens": 0, "output_tokens": 0, "cached_tokens": 0, "total_tokens": 0, "cost_usd": 0.0}
     )
     for r in rows:
         m = r.get("model") or "unknown"
@@ -164,6 +167,7 @@ def _summarize(rows: list[dict[str, Any]], granularity: str) -> dict[str, Any]:
         bm["calls"] += 1
         bm["input_tokens"] += r.get("input_tokens") or 0
         bm["output_tokens"] += r.get("output_tokens") or 0
+        bm["cached_tokens"] += r.get("cached_tokens") or 0
         bm["total_tokens"] += r.get("total_tokens") or 0
         bm["cost_usd"] = round(bm["cost_usd"] + (r.get("cost_usd") or 0), 6)
         day = r.get("date") or ""
@@ -171,12 +175,13 @@ def _summarize(rows: list[dict[str, Any]], granularity: str) -> dict[str, Any]:
         bd["calls"] += 1
         bd["input_tokens"] += r.get("input_tokens") or 0
         bd["output_tokens"] += r.get("output_tokens") or 0
+        bd["cached_tokens"] += r.get("cached_tokens") or 0
         bd["total_tokens"] += r.get("total_tokens") or 0
         bd["cost_usd"] = round(bd["cost_usd"] + (r.get("cost_usd") or 0), 6)
 
     summary: dict[str, Any] = {
         "window": {"calls": calls, "input_tokens": total_in, "output_tokens": total_out,
-                   "total_tokens": total_all, "cost_usd": cost},
+                   "cached_tokens": total_cached, "total_tokens": total_all, "cost_usd": cost},
         "by_model": dict(by_model),
         "by_day": dict(sorted(by_day.items())),
     }
@@ -210,6 +215,7 @@ async def api_usage_record(request: Request) -> JSONResponse:
         input_tokens=int(body.get("input_tokens") or 0),
         output_tokens=int(body.get("output_tokens") or 0),
         total_tokens=int(body.get("total_tokens") or 0),
+        cached_tokens=int(body.get("cached_tokens") or 0),
         source=str(body.get("source") or "chat"),
     )
     return _ok({"recorded": True})

@@ -310,14 +310,24 @@ def _chunk(*, content: str | None = None, reasoning: str | None = None,
     return _ns(choices=[_ns(delta=delta)], usage=None, id=cid)
 
 
+def _usage_field(usage: Any, name: str) -> Any:
+    if isinstance(usage, dict):
+        return usage.get(name)
+    return getattr(usage, name, None)
+
+
 def _usage_chunk(usage: Any, cid: str | None) -> SimpleNamespace:
     if usage is None:
         mapped = None
     else:
+        cache_read = int(_usage_field(usage, "cache_read_input_tokens") or 0)
+        cache_creation = int(_usage_field(usage, "cache_creation_input_tokens") or 0)
+        input_tokens = int(_usage_field(usage, "input_tokens") or 0)
         mapped = _ns(
-            total_tokens=getattr(usage, "total_tokens", 0) or 0,
-            prompt_tokens=getattr(usage, "input_tokens", 0) or 0,
-            completion_tokens=getattr(usage, "output_tokens", 0) or 0,
+            total_tokens=_usage_field(usage, "total_tokens") or 0,
+            prompt_tokens=input_tokens + cache_read + cache_creation,
+            completion_tokens=_usage_field(usage, "output_tokens") or 0,
+            prompt_tokens_details={"cached_tokens": cache_read},
         )
     return _ns(choices=[], usage=mapped, id=cid)
 
