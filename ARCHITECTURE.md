@@ -3,8 +3,7 @@
 # 系统开发文档
 
 > 项目：Multi-agent —— 通用型多智能体协作平台（集团模式）
-> 版本基准：2026-10-21 · 服务端口 9876 · systemd 单元 `bt-agent.service`
-> 配套文档：`REVIEW.md`（历次审核与修复记录）
+> 版本基准：2026-12-19 · 服务端口 9876 · systemd 单元 `multi-agent.service`
 
 ---
 
@@ -17,7 +16,7 @@ Boss（用户）——只下达目标
    └─ 经理 Manager——拆解计划 · 分派 · 汇总交付（主对话）
         ├─ 各部门 Departments（调研/研发/运维/测试/审核/财务…可自定义）
         │    └─ 成员 Members——每个成员自带专属工具集与系统提示词
-        └─ 能力底座：80+ 内置工具 / 技能(Skill) / MCP / RAG / 定时任务
+        └─ 能力底座：40+ 内置工具 / 300+ 技能(Skill) / MCP / RAG / 定时任务
 ```
 
 技术栈：FastAPI + uvicorn（后端）· Vue3 + Vite（前端）· OpenAI 兼容协议（任意网关）。
@@ -66,13 +65,13 @@ Boss（用户）——只下达目标
 │       ├── scheduler.py     # 定时任务系统
 │       ├── task.py          # Task/RunCrew/CreateDepartment/RecruitMember
 │       ├── edit.py py_exec.py node_exec.py webfetch.py todo.py summary.py skill.py
-├── frontend/src             # Vue3 源码（App.vue + 5 组件）
-├── static/vue               # 构建产物部署位
+├── frontend/src             # Vue3 源码（App.vue + 7 组件 + 6 composables）
+├── static/                  # 前端入口（index.html / sw.js / manifest.webmanifest）+ assets/ 构建产物
 ├── prompts/ skills/ mcp/ sessions/ logs/
 │   ├── [prompts/](./prompts/INDEX.md)      # 系统提示词模板
 │   └── [mcp/](./mcp/INDEX.md)              # MCP 配置文件
 ├── [chat_client/](./chat_client/INDEX.md)  # Agent 核心运行时
-│   └── [tools/](./chat_client/tools/INDEX.md) # 80+ 内置工具实现
+│   └── [tools/](./chat_client/tools/INDEX.md) # 40+ 内置工具实现
 ├── [agents/](./agents/INDEX.md)            # 预置 Agent（面板兼容）
 ├── [frontend/src/](./frontend/src/INDEX.md) # Vue3 前端源码
 │   └── [components/](./frontend/src/components/INDEX.md) # UI 组件
@@ -213,10 +212,14 @@ def my_tool(arg1: str, count: int = 10) -> str:
 
 - **App.vue**：全局状态机——SSE 处理器(createSSEProcessor：id/event/data 行、跨chunk缓冲)、后台任务发送/续播(resumeRunningJobIfAny)、消息队列(localStorage 持久化+processQueue 门控)、任务状态栏(elapsed 计时)、模型选择(applyConfiguredModel 校准)
 - **ChatMain.vue**：消息/流式块/工具卡片渲染 + **首页集团架构图**(fetch /api/org) + 滚动锁
-- **ChatInput.vue**：输入/粘贴图片/文件标签（发送中提交=入队）
-- **SettingsDrawer.vue**：四区设置(AI接口与模型/MCP/Crew/技能) + 热重载按钮
-- **MessageItem.vue / ChatSidebar.vue**
-构建部署：`cd frontend && npm run build` → cp dist/assets/* → static/vue/ → 更新 index.html hash（或 `./deploy.sh`）
+- **ChatInput.vue**：输入/粘贴图片/文件标签（发送中提交=入队）+ 编辑回填聚焦
+- **MessageItem.vue**：单条消息渲染（思考块/工具调用卡片/编辑重发/已编辑标记）
+- **ChatSidebar.vue**：会话列表 + 最近 7 天 token 用量抽屉（cached_tokens 命中率）
+- **VirtualMessageList.vue / LoginMask.vue**：虚拟列表 / 登录遮罩
+- **composables/**：`useConversations`（会话与恢复）`useStreamingHandlers`（SSE 事件）`useMessageQueue`（队列）`useModelsTools`（模型工具）`useBackgroundChat`（后台任务）`useTheme`（主题）
+- **PWA / a11y**：`public/manifest.webmanifest` + `sw.js`；可访问名 / landmark / 折叠语义 / 键盘可达基线
+
+构建部署：`cd frontend && npm run build` → 同步 `dist/` 到 `static/`（`index.html` 放根目录）→ 或直接 `./deploy.sh`。构建产物文件名固定（`static/assets/index.js` / `index.css`，无 hash），服务端对 `/` 与 `/static/assets/*` 已加 no-cache 头。
 
 ---
 
@@ -233,7 +236,7 @@ watcher：10s 轮询各 watch 文件 mtime，变更自动重载对应目标。
 
 ---
 
-## 10. API 一览（110 端点，完整路由表见 [API.md](./API.md)）
+## 10. API 一览（130+ 端点，完整路由表见 [API.md](./API.md)）
 
 ```
 对话     POST /api/chat/start · GET /api/chat/events · GET /api/chat/status · POST /api/chat/stop
@@ -271,6 +274,7 @@ MCP      GET/POST /api/mcp/servers* · GET /api/mcp/market · /mcp/health|tools|
 | tools_state.json / skills_state.yaml | 显示与启停状态 | ✅ |
 | sessions/<id>/sessions.json | 会话历史（原子写；损坏自动备份 .corrupt）| — |
 | logs/tool_audit.jsonl | 工具审计（5MB 轮转）| — |
+| usage_ledger.jsonl | 用量账本（input/output/cached_tokens + 成本估算）| — |
 
 环境变量：`AI_AGENT_RISK_GUARD`(off 关严格拦截) `AI_AGENT_TOOL_TIMEOUT` `AI_AGENT_SKILL_ALLOW_PRIVATE` `AI_AGENT_SCHEDULE_FILE` `AI_AGENT_TOOL_AUDIT` `AI_AGENT_CREW_AGENTS`
 
@@ -282,19 +286,19 @@ MCP      GET/POST /api/mcp/servers* · GET /api/mcp/market · /mcp/health|tools|
 # 构建+部署前端
 ./deploy.sh
 # 重启服务（改了 Python 后必须）
-sudo systemctl restart bt-agent.service
+sudo systemctl restart multi-agent.service
 # 无 sudo 替代（Restart=always）
-kill $(systemctl show bt-agent.service -p MainPID --value)   # 5s 后自动拉起
+kill $(systemctl show multi-agent.service -p MainPID --value)   # 5s 后自动拉起
 ```
-日志：`journalctl -u bt-agent.service`（需权限）。健康检查：`curl :9876/api/config`。
+日志：`journalctl -u multi-agent.service`（需权限）。健康检查：`curl :9876/api/config`。
 
 ---
 
 ## 13. 已知限制与路线图
 
-- 无依赖工具并行执行（当前串行，需设计前端事件顺序）
+- 工具场景化自动裁剪（全量下发致首 token 延迟偏高；可用 `tool_parallel_enabled` 控制并行）
 - 熔断半开机制未实现
-- 工具场景化自动裁剪（80+ 全下发致首 token 延迟偏高；可在设置隐藏冗余 MCP 缓解）
 - hierarchical 模式为单层经理；多层嵌套待定
 - 定时任务的 REST/UI 未接前端（工具已可用）
 - `ai_agent_legacy_*` 已删除；`.server.pid` 为历史残留可忽略
+- 上下文计量盲区：system prompt / 工具 schema 未计入窗口估算；图片按占位符估算（实际按分辨率计 token）
