@@ -1263,7 +1263,7 @@ Here is some useful information about the environment you are running in:
                             f"以上是你之前转入后台的工具任务的执行结果，现已完成，"
                             f"请据此继续推进任务，不要重复调用该工具。"
                         )
-                        messages.append({"role": "system", "content": _text})
+                        messages.append({"role": "user", "content": _text})
                         logger.info("[Background] 注入后台结果 task=%s tool=%s", _t['task_id'], _t['tool'])
                 except Exception:
                     logger.warning("[Background] 后台结果注入失败", exc_info=True)
@@ -1280,8 +1280,9 @@ Here is some useful information about the environment you are running in:
                         iter_msg += "Proceed efficiently."
                     iter_msg += "</system-reminder>"
                     
-                    # Append as a temporary system message for this request only
-                    request_messages.append({"role": "system", "content": iter_msg})
+                    # 追加为 user 临时消息（responses 协议下 system 会被提取进 instructions，
+                    # 每次内容不同会破坏 prompt 缓存前缀）
+                    request_messages.append({"role": "user", "content": iter_msg})
                 
                 # 首次迭代（model 第一次回复）只传递用户指定工具；后续迭代使用全量工具
                 iter_tools = first_tools if iteration_count == 1 else tools
@@ -1547,7 +1548,7 @@ Here is some useful information about the environment you are running in:
                                 _n_busy, self.session_id[:20],
                             )
                             messages.append({
-                                "role": "system",
+                                "role": "user",
                                 "content": (
                                     f"<background_task_pending>\n"
                                     f"有 {_n_busy} 个后台任务仍在运行。\n"
@@ -1917,7 +1918,7 @@ Here is some useful information about the environment you are running in:
                             _n_busy2, self.session_id[:20],
                         )
                         messages.append({
-                            "role": "system",
+                            "role": "user",
                             "content": (
                                 f"<background_task_pending>\n"
                                 f"有 {_n_busy2} 个后台任务仍在运行。\n"
@@ -2899,7 +2900,7 @@ Here is some useful information about the environment you are running in:
                 dropped_count = len(window) - len(kept)
                 if dropped_count > 0:
                     messages.append({
-                        "role": "system",
+                        "role": "user",
                         "content": f"[硬截断：早期 {dropped_count} 条消息因长度限制已移除，请查阅历史记录]"
                     })
                 window = kept
