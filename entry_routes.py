@@ -9,7 +9,7 @@ import logging
 import os
 
 from fastapi import Request
-from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 
 logger = logging.getLogger(__name__)
 
@@ -27,6 +27,38 @@ def register_entry_routes(app, base_dir: str, agent_main) -> None:
         response = FileResponse(index_path, media_type="text/html")
         response.headers["Cache-Control"] = "no-store"
         return response
+
+    def _public_asset(*candidates: str):
+        for rel in candidates:
+            path = os.path.join(base_dir, rel)
+            if os.path.exists(path):
+                return path
+        return None
+
+    @app.get("/manifest.webmanifest")
+    async def manifest_webmanifest():
+        path = _public_asset("static/manifest.webmanifest", "frontend/public/manifest.webmanifest")
+        if not path:
+            return JSONResponse({"status": False, "msg": "manifest 文件缺失"}, status_code=404)
+        response = FileResponse(path, media_type="application/manifest+json")
+        response.headers["Cache-Control"] = "no-cache"
+        return response
+
+    @app.get("/sw.js")
+    async def service_worker():
+        path = _public_asset("static/sw.js", "frontend/public/sw.js")
+        if not path:
+            return JSONResponse({"status": False, "msg": "sw 文件缺失"}, status_code=404)
+        response = FileResponse(path, media_type="application/javascript")
+        response.headers["Cache-Control"] = "no-cache"
+        return response
+
+    @app.get("/favicon.png")
+    async def favicon():
+        path = _public_asset("static/favicon.png", "favicon.png")
+        if not path:
+            return JSONResponse({"status": False, "msg": "图标文件缺失"}, status_code=404)
+        return FileResponse(path, media_type="image/png")
 
     @app.get("/api/agent/run")
     async def api_agent_run_get(request: Request):
