@@ -5,9 +5,11 @@ import { resolve } from 'path'
 export default defineConfig({
   plugins: [vue()],
   base: '/static/',
+  publicDir: 'public',
   build: {
     outDir: 'dist',
     emptyOutDir: true,
+    copyPublicDir: true,
     rollupOptions: {
       input: {
         index: resolve(__dirname, 'index.html')

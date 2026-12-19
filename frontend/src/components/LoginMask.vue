@@ -1,6 +1,6 @@
 <template>
   <div class="login-mask">
-    <div class="login-box">
+    <div class="login-box" role="dialog" aria-modal="true" aria-label="登录">
       <h2 class="login-title">{{ initialized ? '登录' : '设置管理员密码' }}</h2>
       <p class="login-sub">
         {{ initialized ? '请输入管理员密码以访问网关' : '首次访问，请设置管理员密码（将加密保存）' }}
@@ -9,19 +9,20 @@
         class="login-input"
         type="password"
         v-model="password"
+        :aria-label="initialized ? '管理员密码' : '设置管理员密码'"
         :placeholder="initialized ? '密码' : '新密码（至少 6 位）'"
         @keyup.enter="submit"
         autofocus
       />
-      <p v-if="error" class="login-error">{{ error }}</p>
+      <p v-if="error" class="login-error" role="alert">{{ error }}</p>
       <button class="login-btn" :disabled="loading" @click="submit">
         {{ loading ? '处理中…' : (initialized ? '登录' : '设置并进入') }}
       </button>
-      <div class="card-link" @click="goCardLogin">
+      <div class="card-link" role="button" tabindex="0" @click="goCardLogin" @keydown.enter.prevent="goCardLogin" @keydown.space.prevent="goCardLogin">
         <span class="card-link-icon">🔑</span>
         <span>卡密登录</span>
       </div>
-      <div class="card-link admin-link" @click="goCardAdmin">
+      <div class="card-link admin-link" role="button" tabindex="0" @click="goCardAdmin" @keydown.enter.prevent="goCardAdmin" @keydown.space.prevent="goCardAdmin">
         <span class="card-link-icon">🛡️</span>
         <span>卡密管理员</span>
       </div>

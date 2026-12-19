@@ -446,6 +446,7 @@ class PromptMixin:
             "use_global_rag": self._get_priority_value('use_global_rag', get, prompt_config, self.config.get('use_global_rag', False)),
             "use_external_kb": self._get_priority_value('use_external_kb', get, prompt_config, self.config.get('use_external_kb', False)),
             "use_document_kb": self._get_priority_value('use_document_kb', get, prompt_config, self.config.get('use_document_kb', True)),
+            "use_session_rag": self._get_priority_value('use_session_rag', get, prompt_config, self.config.get('use_session_rag', self.config.get('use_global_rag', False))),
             "document_kb_top_k": self.config.get('document_kb_top_k', 5),
             "document_kb_dir": self.config.get('document_kb_dir', ''),
             "global_kb_agent_id": self._get_priority_value('global_kb_agent_id', get, prompt_config, 'ai-agent'),

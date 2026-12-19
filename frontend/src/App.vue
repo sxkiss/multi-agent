@@ -28,11 +28,12 @@
         @suggestion-click="handleSuggestionClick"
         @regenerate="regenerateMessage"
         @delete-message="handleDeleteMessage"
+        @edit-message="handleEditMessage"
         @send-continue="handleSendContinue"
       />
       <!-- 任务执行状态栏 -->
-      <div v-if="isSending" class="task-status-bar">
-        <span class="task-status-dot"></span>
+      <div v-if="isSending" class="task-status-bar" role="status" aria-live="polite">
+        <span class="task-status-dot" aria-hidden="true"></span>
         <span class="task-status-text">任务正在执行，耗时 {{ elapsedSeconds }} 秒</span>
         <button class="task-status-cancel" @click="stopMessage">取消</button>
       </div>
@@ -52,7 +53,7 @@
           >
             <span v-if="q.sessionId && q.sessionId !== currentConversationId" class="msg-queue-session">{{ sessionLabel(q.sessionId) }}</span>
             <span class="msg-queue-text">{{ q.text }}</span>
-            <button class="msg-queue-cancel" title="取消该条" @click="removeFromQueue(q.id)">&times;</button>
+            <button class="msg-queue-cancel" title="取消该条" aria-label="取消该条待发送消息" @click="removeFromQueue(q.id)">&times;</button>
           </div>
         </div>
       </div>
@@ -83,8 +84,8 @@
     <!-- 集团模式：工作目录 -->
     <div class="codex-bar" v-if="chatMode === 'group'">
       <div class="codex-field">
-        <label>工作目录</label>
-        <input v-model="groupWorkspace" placeholder="填入目标项目路径，如 /path/to/project" @change="onWorkspaceChange">
+        <label for="group-workspace-input">工作目录</label>
+        <input id="group-workspace-input" v-model="groupWorkspace" placeholder="填入目标项目路径，如 /path/to/project" @change="onWorkspaceChange">
         <span class="small" v-if="groupWorkspace">{{ groupWorkspace }}</span>
         <span class="small" v-else>留空则使用项目默认目录</span>
       </div>
@@ -92,20 +93,20 @@
     <!-- opencode / claude / codex / 单 Agent 模式：目录 / 提示词模板 / 自定义指令 -->
     <div class="codex-bar" v-if="['opencode', 'claude', 'codex', 'single'].includes(chatMode)">
       <div class="codex-field">
-        <label>工作目录</label>
-        <input v-model="ocWorkspace" placeholder="填入目标项目路径，如 /path/to/project" @change="onWorkspaceChange">
+        <label for="oc-workspace-input">工作目录</label>
+        <input id="oc-workspace-input" v-model="ocWorkspace" placeholder="填入目标项目路径，如 /path/to/project" @change="onWorkspaceChange">
         <span class="small" v-if="ocWorkspace">{{ ocWorkspace }}</span>
         <span class="small" v-else>留空则使用默认目录</span>
       </div>
       <div class="codex-field">
-        <label>提示词模板</label>
-        <select v-model="ocTemplate">
+        <label for="oc-template-select">提示词模板</label>
+        <select id="oc-template-select" v-model="ocTemplate">
           <option v-for="t in ocTemplateOptions" :key="t.value" :value="t.value">{{ t.label }}</option>
         </select>
       </div>
       <details class="codex-instr">
         <summary>自定义系统提示词（可选，覆盖模板）</summary>
-        <textarea v-model="ocInstructions" placeholder="留空则使用所选模板；填写则作为系统提示词完全自定义"></textarea>
+        <textarea v-model="ocInstructions" aria-label="自定义系统提示词" placeholder="留空则使用所选模板；填写则作为系统提示词完全自定义"></textarea>
       </details>
       <a class="codex-manage" href="/static/opencode_panel.html" target="_blank" v-if="chatMode === 'opencode'">opencode 管理面板</a>
       <a class="codex-manage" href="/static/claude_panel.html" target="_blank" v-if="chatMode === 'claude'">claude 管理面板</a>
@@ -163,6 +164,7 @@
     <button
       class="theme-toggle-btn"
       :title="theme === 'dark' ? '切换浅色' : '切换深色'"
+      :aria-label="theme === 'dark' ? '切换浅色主题' : '切换深色主题'"
       @click="toggleTheme"
     >{{ theme === 'dark' ? '☀️' : '🌙' }}</button>
     <LoginMask v-if="needLogin" @success="onLoginSuccess" />
@@ -561,6 +563,26 @@ async function resumeRunningJobIfAny(sessionId, seq) {
     const _running = _jobs.find(j => j && j.running)
     const _elapsed = _st.elapsed ?? (_running ? _running.elapsed : 0)
     elapsedSeconds.value = Math.max(0, parseInt(_elapsed ?? 0, 10) || 0)
+
+    // 恢复 running 任务前，先从历史里截掉本 job 已落库的输出（最后一条 user 消息之后的部分），
+    // 只保留 user 提问；随后由 SSE 重放把当前轮完整重建到流式区，避免历史与重放双渲染。
+    const _userMsgId = _running?.user_msg_id || ''
+    const _msgs = currentMessages.value
+    let _cutIdx = -1
+    if (_userMsgId) {
+      for (let i = _msgs.length - 1; i >= 0; i--) {
+        if (_msgs[i] && _msgs[i].id === _userMsgId) { _cutIdx = i; break }
+      }
+    }
+    if (_cutIdx < 0) {
+      for (let i = _msgs.length - 1; i >= 0; i--) {
+        if (_msgs[i] && _msgs[i].role === 'user') { _cutIdx = i; break }
+      }
+    }
+    if (_cutIdx >= 0 && _cutIdx < _msgs.length - 1) {
+      currentMessages.value = _msgs.slice(0, _cutIdx + 1)
+    }
+
     isSending.value = true
     streamingContentBlocks.value = []
     streamingThinkCollapsed.value = false
@@ -788,6 +810,19 @@ function handleDeleteMessage(index) {
       window.layer.msg(result.msg || '删除失败', { icon: 2 })
     }
   })
+}
+
+function handleEditMessage(index) {
+  const msg = currentMessages.value[index]
+  if (msg?.role !== 'user') return
+  const text = typeof msg.content === 'string'
+    ? msg.content
+    : (Array.isArray(msg.content)
+      ? msg.content.find(item => item.type === 'text')?.text || ''
+      : '')
+  inputMessage.value = text
+  msg.edited = true
+  nextTick(() => chatInputRef.value?.focusInput())
 }
 
 function handleSendContinue() {
@@ -1312,7 +1347,7 @@ function toggleFullscreen() {
   }
   .chat-sidebar .top-actions { width: 100%; padding: 4px 0; }
   .chat-sidebar .history-list { display: none; }
-  .chat-sidebar .sidebar-body { display: none; }
+  .chat-sidebar .sidebar-footer { padding: 6px 8px; }
 
   /* 主区域全宽 */
   .chat-main-area { flex: 1 !important; min-width: 0 !important; }

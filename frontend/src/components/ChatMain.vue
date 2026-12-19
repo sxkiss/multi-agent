@@ -1,6 +1,6 @@
 <template>
-  <div class="chat-main">
-    <div class="chat-messages" ref="chatMessagesRef">
+  <div class="chat-main" role="main" aria-label="对话区">
+    <div class="chat-messages" ref="chatMessagesRef" role="log" aria-live="polite" aria-relevant="additions">
       <!-- Welcome message -->
       <div v-if="messages.length === 0" class="welcome-message">
         <h2>{{ orgLoaded ? '集团已就位，下达你的目标' : '有什么我能帮你的吗?' }}</h2>
@@ -62,8 +62,9 @@
         :messages="messages"
         :is-last-assistant="isLastAssistantMessage"
         @copy="handleCopy"
-        @regenerate="(i) => $emit('regenerate', $event)"
-        @delete="(i) => $emit('deleteMessage', $event)"
+        @regenerate="$emit('regenerate', $event)"
+        @delete="$emit('deleteMessage', $event)"
+        @edit="$emit('editMessage', $event)"
         @toggle-think="toggleThink($event)"
         @send-continue="$emit('sendContinue')"
       />
@@ -77,7 +78,7 @@
             class="think-section"
             :class="{ collapsed: block.collapsed }"
           >
-            <div class="think-title" @click="toggleStreamingThinkBlock(block)">
+            <div class="think-title" role="button" tabindex="0" :aria-expanded="!block.collapsed" @click="toggleStreamingThinkBlock(block)" @keydown.enter.prevent="toggleStreamingThinkBlock(block)" @keydown.space.prevent="toggleStreamingThinkBlock(block)">
               <svg class="think-toggle-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <polyline points="6 9 12 15 18 9"></polyline>
               </svg>
@@ -108,7 +109,7 @@
               'todo-card': block.tool === 'TodoWrite'
             }"
           >
-            <div class="tool-call-header" @click="toggleStreamingToolBlock(block)">
+            <div class="tool-call-header" role="button" tabindex="0" :aria-expanded="!block.collapsed" @click="toggleStreamingToolBlock(block)" @keydown.enter.prevent="toggleStreamingToolBlock(block)" @keydown.space.prevent="toggleStreamingToolBlock(block)">
               <span class="tool-status-icon">
                 <svg v-if="block.status === 'calling'" class="tool-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                   <circle cx="12" cy="12" r="10"></circle>
@@ -199,7 +200,7 @@ export default {
     streamingThinkCollapsed: { type: Boolean, default: false },
     suggestions: { type: Array, default: () => [] }
   },
-  emits: ['update:streamingThinkCollapsed', 'suggestionClick', 'regenerate', 'deleteMessage', 'sendContinue', 'copy', 'toggleThink'],
+  emits: ['update:streamingThinkCollapsed', 'suggestionClick', 'regenerate', 'deleteMessage', 'editMessage', 'sendContinue', 'copy', 'toggleThink'],
   setup(props, { expose, emit }) {
     const chatMessagesRef = ref(null)
     const vmlRef = ref(null)

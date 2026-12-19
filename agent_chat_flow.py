@@ -308,6 +308,8 @@ class ChatFlowMixin:
                     fatal = True
                 # 工具调用/结果等透传事件需要完整 chunk
                 for ev, data in _map_agent_chunk(chunk):
+                    if ev == "meta_info" and isinstance(data, dict) and data.get("user_msg_id"):
+                        job.user_msg_id = str(data["user_msg_id"])
                     job.append(ev, data)
             job.append("message_end", None)
             job.finish("error" if fatal else "done")
@@ -427,6 +429,7 @@ class ChatFlowMixin:
                 "status": st,
                 "running": j.is_running,
                 "last_id": lid,
+                "user_msg_id": getattr(j, "user_msg_id", "") or "",
                 "started_at": int(j.created_at),
                 "elapsed": max(0, int(time.time() - j.created_at)),
             })

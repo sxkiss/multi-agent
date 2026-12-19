@@ -1,5 +1,5 @@
 <template>
-  <div class="chat-sidebar" :class="{ 'history-open': historyOpen }">
+  <div class="chat-sidebar" :class="{ 'history-open': historyOpen }" role="navigation" aria-label="会话导航">
     <!-- Top actions bar -->
     <div class="top-actions">
       <div class="top-actions-left">
@@ -22,6 +22,7 @@
           class="top-btn select-btn"
           :class="{ active: selectMode }"
           title="多选管理"
+          :aria-pressed="selectMode"
           @click="toggleSelectMode"
         >
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -67,7 +68,7 @@
     <div class="history-list">
       <div class="history-list-header">
         <label v-if="selectMode" class="select-all">
-          <input type="checkbox" :checked="isAllSelected" @change="toggleSelectAll" />
+          <input type="checkbox" :checked="isAllSelected" aria-label="全选会话" @change="toggleSelectAll" />
           <span>全选</span>
         </label>
         <h4 v-else>对话历史</h4>
@@ -92,6 +93,7 @@
         class="conv-search"
         type="text"
         placeholder="🔍 搜索对话…"
+        aria-label="搜索对话"
         autocomplete="off"
       />
 
@@ -114,7 +116,7 @@
           class="folder-group"
         >
           <!-- 一级 folder 头 -->
-          <div class="folder-header" @click="toggleFolder(folder.path)">
+          <div class="folder-header" role="button" tabindex="0" :aria-expanded="!!folderOpenState[folder.path]" @click="toggleFolder(folder.path)" @keydown.enter.prevent="toggleFolder(folder.path)" @keydown.space.prevent="toggleFolder(folder.path)">
             <span class="folder-arrow" :class="{ expanded: folderOpenState[folder.path] }">▶</span>
             <svg class="folder-icon" width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
               <path d="M10 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z"/>
@@ -128,7 +130,7 @@
             <!-- 二级 folder（按工作目录）-->
             <template v-if="folder.children">
               <div v-for="sub in folder.children" :key="sub.path" class="folder-group sub-folder">
-                <div class="folder-header sub-folder-header" @click.stop="toggleFolder(sub.path)">
+                <div class="folder-header sub-folder-header" role="button" tabindex="0" :aria-expanded="!!folderOpenState[sub.path]" @click.stop="toggleFolder(sub.path)" @keydown.enter.prevent="toggleFolder(sub.path)" @keydown.space.prevent="toggleFolder(sub.path)">
                   <span class="folder-arrow" :class="{ expanded: folderOpenState[sub.path] }">▶</span>
                   <span class="folder-name">{{ sub.name }}</span>
                   <span class="folder-count">{{ sub.items.length }}</span>
@@ -139,10 +141,14 @@
                     :key="conv.id"
                     class="conversation-item"
                     :class="{ active: currentConversationId === conv.id, selected: isSelected(conv.id), 'in-select': selectMode }"
+                    role="button"
+                    tabindex="0"
                     @click="selectConv(conv)"
+                    @keydown.enter.prevent="selectConv(conv)"
+                    @keydown.space.prevent="selectConv(conv)"
                   >
                     <label v-if="selectMode" class="conv-check" @click.stop>
-                      <input type="checkbox" :checked="isSelected(conv.id)" @change="toggleSelect(conv.id)" />
+                      <input type="checkbox" :checked="isSelected(conv.id)" :aria-label="`选择会话 ${conv.title || '新对话'}`" @change="toggleSelect(conv.id)" />
                     </label>
                     <div class="conv-title">{{ conv.title || '新对话' }}</div>
                     <div class="conv-time">{{ conv.timeStr }}</div>
@@ -150,6 +156,7 @@
                       v-if="!selectMode"
                       class="conv-act-btn export-btn"
                       title="导出会话"
+                      aria-label="导出会话"
                       @click.stop="$emit('export-conversation', conv.id)"
                     >
                       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -162,6 +169,7 @@
                       v-if="!selectMode"
                       class="delete-btn"
                       title="删除对话"
+                      aria-label="删除对话"
                       @click.stop="$emit('delete-conversation', conv.id)"
                     >
                       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -180,10 +188,14 @@
                 :key="conv.id"
                 class="conversation-item"
                 :class="{ active: currentConversationId === conv.id, selected: isSelected(conv.id), 'in-select': selectMode }"
+                role="button"
+                tabindex="0"
                 @click="selectConv(conv)"
+                @keydown.enter.prevent="selectConv(conv)"
+                @keydown.space.prevent="selectConv(conv)"
               >
                 <label v-if="selectMode" class="conv-check" @click.stop>
-                  <input type="checkbox" :checked="isSelected(conv.id)" @change="toggleSelect(conv.id)" />
+                  <input type="checkbox" :checked="isSelected(conv.id)" :aria-label="`选择会话 ${conv.title || '新对话'}`" @change="toggleSelect(conv.id)" />
                 </label>
                 <div class="conv-title">{{ conv.title || '新对话' }}</div>
                 <div class="conv-time">{{ conv.timeStr }}</div>
@@ -191,6 +203,7 @@
                   v-if="!selectMode"
                   class="conv-act-btn export-btn"
                   title="导出会话"
+                  aria-label="导出会话"
                   @click.stop="$emit('export-conversation', conv.id)"
                 >
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -203,6 +216,7 @@
                   v-if="!selectMode"
                   class="delete-btn"
                   title="删除对话"
+                  aria-label="删除对话"
                   @click.stop="$emit('delete-conversation', conv.id)"
                 >
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">

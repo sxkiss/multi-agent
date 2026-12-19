@@ -178,3 +178,10 @@ createApp(App).mount('#app')
 
 // 框架更新提示（检测只读 / 点按钮才更新）——非侵入式，延迟自检
 import('./update-notifier.js').catch((e) => console.warn('[update-notifier] 加载失败', e))
+
+// 注册 Service Worker，失败时静默降级
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').catch(() => null)
+  })
+}
