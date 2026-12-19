@@ -794,8 +794,12 @@ function handleDeleteMessage(index) {
 function handleEditMessage(index) {
   const msg = currentMessages.value[index]
   if (msg?.role !== 'user') return
-  const text = typeof msg.content === 'string' ? msg.content : ''
-  if (text) inputMessage.value = text
+  const text = typeof msg.content === 'string'
+    ? msg.content
+    : (Array.isArray(msg.content)
+      ? msg.content.find(item => item.type === 'text')?.text || ''
+      : '')
+  inputMessage.value = text
   msg.edited = true
   nextTick(() => chatInputRef.value?.focusInput())
 }

@@ -62,9 +62,9 @@
         :messages="messages"
         :is-last-assistant="isLastAssistantMessage"
         @copy="handleCopy"
-        @regenerate="(i) => $emit('regenerate', $event)"
-        @delete="(i) => $emit('deleteMessage', $event)"
-        @edit="(i) => $emit('editMessage', $event)"
+        @regenerate="$emit('regenerate', $event)"
+        @delete="$emit('deleteMessage', $event)"
+        @edit="$emit('editMessage', $event)"
         @toggle-think="toggleThink($event)"
         @send-continue="$emit('sendContinue')"
       />
