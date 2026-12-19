@@ -562,6 +562,26 @@ async function resumeRunningJobIfAny(sessionId, seq) {
     const _running = _jobs.find(j => j && j.running)
     const _elapsed = _st.elapsed ?? (_running ? _running.elapsed : 0)
     elapsedSeconds.value = Math.max(0, parseInt(_elapsed ?? 0, 10) || 0)
+
+    // 恢复 running 任务前，先从历史里截掉本 job 已落库的输出（最后一条 user 消息之后的部分），
+    // 只保留 user 提问；随后由 SSE 重放把当前轮完整重建到流式区，避免历史与重放双渲染。
+    const _userMsgId = _running?.user_msg_id || ''
+    const _msgs = currentMessages.value
+    let _cutIdx = -1
+    if (_userMsgId) {
+      for (let i = _msgs.length - 1; i >= 0; i--) {
+        if (_msgs[i] && _msgs[i].id === _userMsgId) { _cutIdx = i; break }
+      }
+    }
+    if (_cutIdx < 0) {
+      for (let i = _msgs.length - 1; i >= 0; i--) {
+        if (_msgs[i] && _msgs[i].role === 'user') { _cutIdx = i; break }
+      }
+    }
+    if (_cutIdx >= 0 && _cutIdx < _msgs.length - 1) {
+      currentMessages.value = _msgs.slice(0, _cutIdx + 1)
+    }
+
     isSending.value = true
     streamingContentBlocks.value = []
     streamingThinkCollapsed.value = false

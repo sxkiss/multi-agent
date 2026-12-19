@@ -40,6 +40,9 @@ class ChatJob:
         # SSE 续传死锁（表现为 last_id 卡在上限-1、工具计数不涨、"连接失败"）。
         self._seq = -1
         self.status = "running"     # running | done | error | stopped
+        # 当前轮 user 消息 id（由 meta_info 事件回填）；恢复任务时前端据此
+        # 从历史里排除本 job 的输出，避免与 SSE 重放双渲染。
+        self.user_msg_id = ""
         self.agent = None
         self.cancel_event = threading.Event()  # chat_stop 置位；Agent 循环在检查点据此提前退出
         self.created_at = time.time()
