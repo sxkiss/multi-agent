@@ -1326,7 +1326,7 @@ function toggleFullscreen() {
   }
   .chat-sidebar .top-actions { width: 100%; padding: 4px 0; }
   .chat-sidebar .history-list { display: none; }
-  .chat-sidebar .sidebar-footer { display: none; }
+  .chat-sidebar .sidebar-footer { padding: 6px 8px; }
 
   /* 主区域全宽 */
   .chat-main-area { flex: 1 !important; min-width: 0 !important; }

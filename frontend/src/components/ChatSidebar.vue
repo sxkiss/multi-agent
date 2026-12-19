@@ -217,53 +217,13 @@
       </div>
     </div>
 
-    <!-- Usage entry -->
-    <div class="sidebar-footer">
-      <button class="top-btn usage-btn" title="Token 用量" @click="openUsagePanel">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <line x1="6" y1="20" x2="6" y2="12"></line>
-          <line x1="12" y1="20" x2="12" y2="6"></line>
-          <line x1="18" y1="20" x2="18" y2="14"></line>
-        </svg>
-        用量
-      </button>
-    </div>
-
-    <!-- Usage drawer -->
-    <div v-if="showUsagePanel" class="drawer-overlay" @click.self="closeUsagePanel">
-      <div class="drawer-content usage-drawer" role="dialog" aria-modal="true" aria-label="Token 用量">
-        <div class="drawer-header">
-          <h3>Token 用量</h3>
-          <button class="drawer-close" title="关闭" @click="closeUsagePanel">&times;</button>
-        </div>
-        <p v-if="usageLoading" class="usage-empty">加载中...</p>
-        <template v-else-if="hasUsageData">
-          <div class="usage-summary">
-            <div class="usage-card">
-              <span class="usage-label">今日</span>
-              <span class="usage-value">{{ formatNumber(todayTokens) }}</span>
-            </div>
-            <div class="usage-card">
-              <span class="usage-label">本周</span>
-              <span class="usage-value">{{ formatNumber(weekTokens) }}</span>
-            </div>
-          </div>
-          <div class="usage-chart">
-            <div v-for="day in lastSevenDays" :key="day.date" class="usage-column">
-              <div class="usage-bar" :style="{ height: day.height + '%' }" :title="`${day.date}: ${formatNumber(day.tokens)}`"></div>
-              <span class="usage-date">{{ day.label }}</span>
-            </div>
-          </div>
-        </template>
-        <p v-else class="usage-empty">暂无用量记录</p>
-      </div>
+    <!-- Sidebar content -->
+    <div class="sidebar-body">
     </div>
   </div>
 </template>
 
 <script>
-import { authOpts } from '../auth.js'
-
 export default {
   name: 'ChatSidebar',
   props: {
@@ -290,11 +250,7 @@ export default {
       selectMode: false,
       selectedIds: [],
       historyOpen: false,
-      folderOpenState: {},
-      showUsagePanel: false,
-      usageLoading: false,
-      usageSummary: { input_tokens: 0, output_tokens: 0, total_tokens: 0 },
-      usageByDay: {}
+      folderOpenState: {}
     }
   },
   computed: {
@@ -307,40 +263,6 @@ export default {
       return this.conversations.filter(
         c => (c.title || c.name || '').toLowerCase().includes(q)
       )
-    },
-    todayTokens() {
-      const today = this.todayDate()
-      return this.usageByDay[today]?.total_tokens || 0
-    },
-    weekTokens() {
-      return this.usageSummary.total_tokens || 0
-    },
-    hasUsageData() {
-      return this.weekTokens > 0
-    },
-    lastSevenDays() {
-      const days = []
-      const maxTokens = Math.max(...this.lastSevenDates.map(d => this.usageByDay[d]?.total_tokens || 0))
-      for (const date of this.lastSevenDates) {
-        const tokens = this.usageByDay[date]?.total_tokens || 0
-        days.push({
-          date,
-          label: date.slice(5),
-          tokens,
-          height: tokens > 0 && maxTokens > 0 ? Math.max(4, Math.round((tokens / maxTokens) * 100)) : 0
-        })
-      }
-      return days
-    },
-    lastSevenDates() {
-      const dates = []
-      const now = new Date()
-      for (let i = 6; i >= 0; i--) {
-        const day = new Date(now)
-        day.setDate(now.getDate() - i)
-        dates.push(this.formatDate(day))
-      }
-      return dates
     },
     folderGroups() {
       const folders = []
@@ -472,40 +394,6 @@ export default {
     }
   },
   methods: {
-    openUsagePanel() {
-      this.showUsagePanel = true
-      this.loadUsageSummary()
-    },
-    closeUsagePanel() {
-      this.showUsagePanel = false
-    },
-    async loadUsageSummary() {
-      this.usageLoading = true
-      try {
-        const res = await fetch('/api/v2/usage/summary?window=last_7d&granularity=by_day', authOpts())
-        const result = await res.json()
-        if (result.status && result.data) {
-          this.usageSummary = result.data.summary || this.usageSummary
-          this.usageByDay = result.data.by_day || {}
-        }
-      } catch (e) {
-        console.warn('加载用量失败:', e)
-      } finally {
-        this.usageLoading = false
-      }
-    },
-    formatDate(date) {
-      const year = date.getFullYear()
-      const month = String(date.getMonth() + 1).padStart(2, '0')
-      const day = String(date.getDate()).padStart(2, '0')
-      return `${year}-${month}-${day}`
-    },
-    todayDate() {
-      return this.formatDate(new Date())
-    },
-    formatNumber(value) {
-      return Number(value || 0).toLocaleString()
-    },
     doLogout() {
       try { localStorage.removeItem('bt_agent_token') } catch(e) {}
       try { localStorage.removeItem('ai_card_prefix') } catch(e) {}
@@ -934,141 +822,10 @@ export default {
   color: #ef4444;
 }
 
-.sidebar-footer {
+.sidebar-body {
   flex-shrink: 0;
-  padding: 10px 12px;
-  border-top: 1px solid var(--bt-border, #e5e7eb);
-}
-
-.usage-btn {
-  width: 100%;
-  justify-content: flex-start;
-}
-
-.drawer-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 1200;
-  background: var(--bt-overlay-bg, rgba(0, 0, 0, 0.7));
-  display: flex;
-  align-items: flex-end;
-  justify-content: flex-end;
-}
-
-.usage-drawer {
-  width: min(420px, 100vw);
-  height: 100vh;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  background: var(--bt-surface, #fff);
-  border: 1px solid var(--bt-border, #e5e7eb);
-  box-shadow: var(--bt-shadow-lg);
-}
-
-.usage-drawer .drawer-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 14px 16px;
-  border-bottom: 1px solid var(--bt-border, #e5e7eb);
-  background: var(--bt-surface-2, #f9fafb);
-}
-
-.usage-drawer h3 {
-  margin: 0;
-  font-size: 16px;
-  color: var(--bt-text, #111827);
-}
-
-.drawer-close {
-  width: 28px;
-  height: 28px;
-  border: none;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--bt-text-3, #9ca3af);
-  font-size: 20px;
-  line-height: 1;
-  cursor: pointer;
-}
-
-.drawer-close:hover {
-  background: var(--bt-hover, #f3f4f6);
-  color: var(--bt-text, #111827);
-}
-
-.usage-summary {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-  padding: 16px;
-}
-
-.usage-card {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
   padding: 12px;
-  border-radius: var(--bt-radius, 12px);
-  background: var(--bt-surface-2, #f9fafb);
-  border: 1px solid var(--bt-border, #e5e7eb);
-}
-
-.usage-label {
-  font-size: 12px;
-  color: var(--bt-text-2, #6b7280);
-}
-
-.usage-value {
-  font-size: 20px;
-  font-weight: 700;
-  color: var(--bt-text, #111827);
-}
-
-.usage-chart {
-  display: flex;
-  align-items: flex-end;
-  gap: 8px;
-  margin: 0 16px 16px;
-  padding: 14px;
-  height: 170px;
-  border-radius: var(--bt-radius, 12px);
-  background: var(--bt-surface-2, #f9fafb);
-  border: 1px solid var(--bt-border, #e5e7eb);
-}
-
-.usage-column {
-  flex: 1;
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-  gap: 6px;
-  text-align: center;
-}
-
-.usage-bar {
-  min-height: 2px;
-  border-radius: 5px 5px 2px 2px;
-  background: var(--bt-primary, #07c160);
-}
-
-.usage-date {
-  font-size: 10px;
-  color: var(--bt-text-3, #9ca3af);
-}
-
-.usage-empty {
-  margin: 16px;
-  padding: 36px 16px;
-  border-radius: var(--bt-radius, 12px);
-  background: var(--bt-surface-2, #f9fafb);
-  border: 1px dashed var(--bt-border, #e5e7eb);
-  color: var(--bt-text-3, #9ca3af);
-  text-align: center;
+  border-top: 1px solid #e5e7eb;
 }
 
 /* 移动端历史切换按钮 */
