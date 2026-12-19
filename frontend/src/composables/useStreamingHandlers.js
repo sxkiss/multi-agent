@@ -41,8 +41,13 @@ function createStreamingHandlers(deps) {
 
   // 发送 / 重新生成 / 断线重连续播 共用同一套事件处理逻辑
   function buildStreamHandlers(sessionId) {
-    // 会话隔离：只有当 handler 绑定的 sessionId 匹配当前查看的会话时，才操作 UI 状态
-    const isMine = () => sessionId === currentConversationId.value
+    // 会话隔离：只有当前查看的会话仍是本任务时才操作 UI 状态。
+    // 注意：CLI 模式（claude/opencode/codex）的 meta_info 会把 currentConversationId
+    // 从前端临时 id 改写为 CLI 真实会话 id，必须用可变的 activeSessionId 跟随改写，
+    // 否则改写后 isMine 恒为 false，后续 message/message_think/message_end 全被挡掉 →
+    // 前端看不到实时输出（group/single 不改 id 故不受影响）。
+    let activeSessionId = sessionId
+    const isMine = () => activeSessionId === currentConversationId.value
     return {
       onChunk: (chunk) => {
         if (!isMine()) return
@@ -209,6 +214,7 @@ function createStreamingHandlers(deps) {
         // Date.now() 字符串（非 UUID），后端判定 reuse_sid 为空 → 新建会话 → 上下文丢失。
         if (chatMode.value === 'claude' && meta.claude_session_id) {
           currentConversationId.value = meta.claude_session_id
+          activeSessionId = meta.claude_session_id
           localStorage.setItem('ai_last_conversation_id', String(meta.claude_session_id))
         }
         // ── opencode 模式续聊修复 ──
@@ -216,6 +222,7 @@ function createStreamingHandlers(deps) {
         // 前端更新 currentConversationId，后续对话才能复用同一 opencode 会话。
         if (chatMode.value === 'opencode' && meta.opencode_session_id) {
           currentConversationId.value = meta.opencode_session_id
+          activeSessionId = meta.opencode_session_id
           localStorage.setItem('ai_last_conversation_id', String(meta.opencode_session_id))
         }
         // ── codex 模式续聊修复 ──
@@ -223,6 +230,7 @@ function createStreamingHandlers(deps) {
         // 前端更新 currentConversationId，后续对话才能复用同一 codex 会话。
         if (chatMode.value === 'codex' && meta.codex_thread_id) {
           currentConversationId.value = meta.codex_thread_id
+          activeSessionId = meta.codex_thread_id
           localStorage.setItem('ai_last_conversation_id', String(meta.codex_thread_id))
         }
       },
