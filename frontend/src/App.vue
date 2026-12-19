@@ -32,8 +32,8 @@
         @send-continue="handleSendContinue"
       />
       <!-- 任务执行状态栏 -->
-      <div v-if="isSending" class="task-status-bar">
-        <span class="task-status-dot"></span>
+      <div v-if="isSending" class="task-status-bar" role="status" aria-live="polite">
+        <span class="task-status-dot" aria-hidden="true"></span>
         <span class="task-status-text">任务正在执行，耗时 {{ elapsedSeconds }} 秒</span>
         <button class="task-status-cancel" @click="stopMessage">取消</button>
       </div>
@@ -53,7 +53,7 @@
           >
             <span v-if="q.sessionId && q.sessionId !== currentConversationId" class="msg-queue-session">{{ sessionLabel(q.sessionId) }}</span>
             <span class="msg-queue-text">{{ q.text }}</span>
-            <button class="msg-queue-cancel" title="取消该条" @click="removeFromQueue(q.id)">&times;</button>
+            <button class="msg-queue-cancel" title="取消该条" aria-label="取消该条待发送消息" @click="removeFromQueue(q.id)">&times;</button>
           </div>
         </div>
       </div>
@@ -84,8 +84,8 @@
     <!-- 集团模式：工作目录 -->
     <div class="codex-bar" v-if="chatMode === 'group'">
       <div class="codex-field">
-        <label>工作目录</label>
-        <input v-model="groupWorkspace" placeholder="填入目标项目路径，如 /path/to/project" @change="onWorkspaceChange">
+        <label for="group-workspace-input">工作目录</label>
+        <input id="group-workspace-input" v-model="groupWorkspace" placeholder="填入目标项目路径，如 /path/to/project" @change="onWorkspaceChange">
         <span class="small" v-if="groupWorkspace">{{ groupWorkspace }}</span>
         <span class="small" v-else>留空则使用项目默认目录</span>
       </div>
@@ -93,20 +93,20 @@
     <!-- opencode / claude / codex / 单 Agent 模式：目录 / 提示词模板 / 自定义指令 -->
     <div class="codex-bar" v-if="['opencode', 'claude', 'codex', 'single'].includes(chatMode)">
       <div class="codex-field">
-        <label>工作目录</label>
-        <input v-model="ocWorkspace" placeholder="填入目标项目路径，如 /path/to/project" @change="onWorkspaceChange">
+        <label for="oc-workspace-input">工作目录</label>
+        <input id="oc-workspace-input" v-model="ocWorkspace" placeholder="填入目标项目路径，如 /path/to/project" @change="onWorkspaceChange">
         <span class="small" v-if="ocWorkspace">{{ ocWorkspace }}</span>
         <span class="small" v-else>留空则使用默认目录</span>
       </div>
       <div class="codex-field">
-        <label>提示词模板</label>
-        <select v-model="ocTemplate">
+        <label for="oc-template-select">提示词模板</label>
+        <select id="oc-template-select" v-model="ocTemplate">
           <option v-for="t in ocTemplateOptions" :key="t.value" :value="t.value">{{ t.label }}</option>
         </select>
       </div>
       <details class="codex-instr">
         <summary>自定义系统提示词（可选，覆盖模板）</summary>
-        <textarea v-model="ocInstructions" placeholder="留空则使用所选模板；填写则作为系统提示词完全自定义"></textarea>
+        <textarea v-model="ocInstructions" aria-label="自定义系统提示词" placeholder="留空则使用所选模板；填写则作为系统提示词完全自定义"></textarea>
       </details>
       <a class="codex-manage" href="/static/opencode_panel.html" target="_blank" v-if="chatMode === 'opencode'">opencode 管理面板</a>
       <a class="codex-manage" href="/static/claude_panel.html" target="_blank" v-if="chatMode === 'claude'">claude 管理面板</a>
@@ -164,6 +164,7 @@
     <button
       class="theme-toggle-btn"
       :title="theme === 'dark' ? '切换浅色' : '切换深色'"
+      :aria-label="theme === 'dark' ? '切换浅色主题' : '切换深色主题'"
       @click="toggleTheme"
     >{{ theme === 'dark' ? '☀️' : '🌙' }}</button>
     <LoginMask v-if="needLogin" @success="onLoginSuccess" />

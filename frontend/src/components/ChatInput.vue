@@ -29,7 +29,7 @@
           </svg>
           <span class="att-file-name truncate">{{ att.name }}</span>
         </div>
-        <button class="att-remove" @click="removePendingAttachment(i)">&times;</button>
+        <button class="att-remove" aria-label="移除附件" @click="removePendingAttachment(i)">&times;</button>
         <!-- 上传进度遮罩 -->
         <div v-if="att.uploading" class="att-progress">
           <div class="att-progress-bar"><span :style="{ width: att.progress + '%' }"></span></div>
@@ -51,6 +51,7 @@
         class="input-textarea"
         rows="1"
         placeholder="输入消息..."
+        aria-label="消息输入框"
         @input="autoResizeTextarea"
         @keydown.enter.exact.prevent="handleSendKey"
         @keydown.esc="closePopovers"
@@ -66,6 +67,7 @@
           <button
             class="toolbar-button"
             title="选择模型"
+            :aria-label="`选择模型，当前 ${currentModel || '未选择'}`"
             @click="toggleModelPopover"
           >
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -80,6 +82,7 @@
             class="toolbar-button"
             :class="{ active: webSearchEnabled }"
             title="网页搜索"
+            :aria-pressed="webSearchEnabled"
             @click="toggleWebSearch"
           >
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -89,14 +92,14 @@
             搜索
           </button>
 
-          <button class="toolbar-button" title="添加文件" @click="toggleUploadPopover">
+          <button class="toolbar-button" title="添加文件" aria-label="添加文件" @click="toggleUploadPopover">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"></path>
             </svg>
             文件
           </button>
 
-          <button class="toolbar-button" title="设置" @click="$emit('openSettings')">
+          <button class="toolbar-button" title="设置" aria-label="打开设置" @click="$emit('openSettings')">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <circle cx="12" cy="12" r="3"></circle>
               <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
@@ -109,6 +112,7 @@
           <button
             class="send-btn"
             title="发送消息"
+            aria-label="发送消息"
             :disabled="(!localInput.trim() && pendingAttachments.length === 0) || pendingAttachments.some(a => a.uploading)"
             @click="handleSend()"
           >
@@ -126,7 +130,7 @@
     <div v-if="showModelPopover" class="custom-popover model-popover" @click.stop>
       <div class="popover-header">
         <span>选择模型</span>
-        <button class="popover-close" @click="closePopovers">&times;</button>
+        <button class="popover-close" aria-label="关闭模型选择" @click="closePopovers">&times;</button>
       </div>
       <div class="popover-body">
         <div v-if="modelsLoading" class="popover-loading">加载中...</div>
@@ -135,8 +139,13 @@
           v-for="(model, mi) in modelsList"
           :key="typeof model === 'string' ? model : model.id"
           class="model-option"
+          role="option"
+          tabindex="0"
+          :aria-selected="currentModel === (typeof model === 'string' ? model : model.id)"
           :class="{ selected: currentModel === (typeof model === 'string' ? model : model.id) }"
           @click="selectModel(model)"
+          @keydown.enter.prevent="selectModel(model)"
+          @keydown.space.prevent="selectModel(model)"
         >
           <span class="model-option-name">{{ typeof model === 'string' ? model : model.id }}</span>
         </div>
@@ -147,10 +156,10 @@
     <div v-if="showUploadPopover" class="custom-popover upload-popover" @click.stop>
       <div class="popover-header">
         <span>添加文件</span>
-        <button class="popover-close" @click="showUploadPopover = false">&times;</button>
+        <button class="popover-close" aria-label="关闭文件选择" @click="showUploadPopover = false">&times;</button>
       </div>
       <div class="popover-body">
-        <div class="upload-option" @click="selectLocalFile">
+        <div class="upload-option" role="button" tabindex="0" @click="selectLocalFile" @keydown.enter.prevent="selectLocalFile" @keydown.space.prevent="selectLocalFile">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
             <polyline points="17 8 12 3 7 8"></polyline>
@@ -158,7 +167,7 @@
           </svg>
           上传本地文件
         </div>
-        <div class="upload-option" @click="selectServerFile">
+        <div class="upload-option" role="button" tabindex="0" @click="selectServerFile" @keydown.enter.prevent="selectServerFile" @keydown.space.prevent="selectServerFile">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <rect x="2" y="2" width="20" height="8" rx="2" ry="2"></rect>
             <rect x="2" y="14" width="20" height="8" rx="2" ry="2"></rect>
@@ -175,6 +184,7 @@
       ref="fileInputRef"
       type="file"
       multiple
+      aria-label="选择要上传的文件"
       style="display:none"
       @change="handleFileSelect"
     />
@@ -184,7 +194,7 @@
       <div class="tool-tooltip-content">
         点击"工具"按钮可以选择可用的工具
       </div>
-      <button class="tool-tooltip-close" @click="dismissToolTip">&times;</button>
+      <button class="tool-tooltip-close" aria-label="关闭提示" @click="dismissToolTip">&times;</button>
     </div>
   </div>
 </template>

@@ -63,19 +63,19 @@
         </div>
         <!-- User actions -->
         <div class="message-actions user-actions">
-          <button class="message-action-btn edit-btn" title="编辑并重发" @click="$emit('edit')">
+          <button class="message-action-btn edit-btn" title="编辑并重发" aria-label="编辑并重发" @click="$emit('edit')">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <path d="M12 20h9"></path>
               <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"></path>
             </svg>
           </button>
-          <button class="message-action-btn" title="复制" @click="handleUserCopy">
+          <button class="message-action-btn" title="复制" aria-label="复制消息" @click="handleUserCopy">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
               <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
             </svg>
           </button>
-          <button class="message-action-btn" title="删除" @click="$emit('delete')">
+          <button class="message-action-btn" title="删除" aria-label="删除消息" @click="$emit('delete')">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <polyline points="3 6 5 6 21 6"></polyline>
               <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
@@ -99,7 +99,7 @@
               class="think-section"
               :class="{ collapsed: block.collapsed }"
             >
-              <div class="think-title" @click="toggleBlockCollapse(block)">
+              <div class="think-title" role="button" tabindex="0" :aria-expanded="!block.collapsed" @click="toggleBlockCollapse(block)" @keydown.enter.prevent="toggleBlockCollapse(block)" @keydown.space.prevent="toggleBlockCollapse(block)">
                 <svg class="think-toggle-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                   <polyline points="6 9 12 15 18 9"></polyline>
                 </svg>
@@ -130,7 +130,7 @@
                 'todo-card': block.tool === 'TodoWrite'
               }"
             >
-              <div class="tool-call-header" @click="toggleToolBlockCollapse(block)">
+              <div class="tool-call-header" role="button" tabindex="0" :aria-expanded="!block.collapsed" @click="toggleToolBlockCollapse(block)" @keydown.enter.prevent="toggleToolBlockCollapse(block)" @keydown.space.prevent="toggleToolBlockCollapse(block)">
                 <span class="tool-status-icon">
                   <svg v-if="block.status === 'calling'" class="tool-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <circle cx="12" cy="12" r="10"></circle>
@@ -257,19 +257,19 @@
             </svg>
             继续
           </button>
-          <button class="message-action-btn" title="重新生成" @click="$emit('regenerate')">
+          <button class="message-action-btn" title="重新生成" aria-label="重新生成回复" @click="$emit('regenerate')">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <polyline points="1 4 1 10 7 10"></polyline>
               <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path>
             </svg>
           </button>
-          <button class="message-action-btn" title="复制" @click="handleCopy">
+          <button class="message-action-btn" title="复制" aria-label="复制消息" @click="handleCopy">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
               <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
             </svg>
           </button>
-          <button class="message-action-btn" title="删除" @click="$emit('delete')">
+          <button class="message-action-btn" title="删除" aria-label="删除消息" @click="$emit('delete')">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <polyline points="3 6 5 6 21 6"></polyline>
               <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
@@ -280,7 +280,7 @@
     </template>
 
     <!-- Image preview modal -->
-    <div v-if="showPreview" class="image-preview-overlay" @click="closePreview">
+    <div v-if="showPreview" class="image-preview-overlay" role="dialog" aria-modal="true" aria-label="图片预览" @click="closePreview">
       <img :src="previewSrc" alt="预览" class="image-preview" />
     </div>
   </div>
