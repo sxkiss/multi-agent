@@ -1,5 +1,5 @@
 <template>
-  <div class="message" :class="msg.role">
+  <div ref="elRef" class="message" :class="msg.role">
     <!-- User message -->
     <template v-if="msg.role === 'user'">
       <div class="message-content">
@@ -280,8 +280,9 @@
 </template>
 
 <script>
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted, onUpdated } from 'vue'
 import { stripInlineThinking } from '../assistant-content.js'
+import { sanitizeHtml, signImageUrl } from '../utils/sanitize.js'
 
 export default {
   name: 'MessageItem',
@@ -293,6 +294,7 @@ export default {
   setup(props, { emit }) {
     const showPreview = ref(false)
     const previewSrc = ref('')
+    const elRef = ref(null)
 
     // Check for max_tool_iterations hint (agent finished with note)
     const hasToolLimitNote = computed(() => {
@@ -386,78 +388,10 @@ export default {
       }
     }
 
-    function sanitizeHTML(html) {
-      const allowedTags = ['p', 'br', 'strong', 'em', 'u', 's', 'code', 'pre', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'ul', 'ol', 'li', 'blockquote', 'a', 'img', 'table', 'thead', 'tbody', 'tr', 'th', 'td', 'span', 'div', 'hr']
-      const allowedAttrs = {
-        a: ['href', 'title', 'target'],
-        img: ['src', 'alt', 'title', 'width', 'height'],
-        code: ['class'],
-        pre: ['class'],
-        span: ['class'],
-        div: ['class']
-      }
-      // 将图像/链接地址转为安全可访问的 URL
-      function makeSafeUrl(raw, isImg) {
-        const s = String(raw || '').trim()
-        if (!s) return ''
-        // 协议相对 URL（//evil.com）视为危险，拒绝
-        if (s.startsWith('//')) return ''
-        if (/^https?:\/\//i.test(s)) return s
-        if (/^mailto:/i.test(s)) return s
-        if (s.startsWith('#')) return s
-        // 图片：允许 base64 data URL
-        if (isImg && /^data:image\//i.test(s)) return s
-        // 图片：服务器侧文件（相对或绝对路径）→ 经 /api/files/raw 提供
-        // （该端点受 JWT 保护，但支持 ?token=，这里自动附带以便 <img> 加载）
-        if (isImg) {
-          const token = (() => {
-            try { return window.localStorage.getItem('bt_agent_token') || '' } catch (e) { return '' }
-          })()
-          const base = '/api/files/raw?path=' + encodeURIComponent(s)
-          return token ? base + '&token=' + encodeURIComponent(token) : base
-        }
-        // 非图片链接：仅允许站内相对/绝对路径
-        if (s.startsWith('/') || s.startsWith('./')) return s
-        return ''
-      }
-      try {
-        const doc = new DOMParser().parseFromString(html, 'text/html')
-        function clean(node) {
-          if (node.nodeType === Node.TEXT_NODE) return node.cloneNode(true)
-          if (node.nodeType === Node.ELEMENT_NODE) {
-            const el = node
-            const tag = el.tagName.toLowerCase()
-            if (!allowedTags.includes(tag)) return null
-            const newEl = document.createElement(tag)
-            const attrs = allowedAttrs[tag] || []
-            for (const attr of Array.from(el.attributes)) {
-              if (attrs.includes(attr.name)) {
-                if (attr.name === 'href' || attr.name === 'src') {
-                  const safe = makeSafeUrl(attr.value, attr.name === 'src')
-                  if (safe) newEl.setAttribute(attr.name, safe)
-                } else {
-                  newEl.setAttribute(attr.name, attr.value)
-                }
-              }
-            }
-            for (const child of Array.from(el.childNodes)) {
-              const cleanChild = clean(child)
-              if (cleanChild) newEl.appendChild(cleanChild)
-            }
-            return newEl
-          }
-          return null
-        }
-        const out = document.createElement('div')
-        for (const child of Array.from(doc.body.childNodes)) {
-          const cleaned = clean(child)
-          if (cleaned) out.appendChild(cleaned)
-        }
-        return out.innerHTML
-      } catch {
-        return html
-      }
-    }
+    // 统一 sanitizer（P0-2）：与 ChatMain 共用 utils/sanitize.js 白名单实现。
+    // 历史行为兼容：本组件此前允许外链 https 图片直出，故显式开启 allowExternalImages
+    // （统一实现仍会过滤 javascript: 等危险协议与 data:image/svg+xml）。
+    const sanitizeHTML = (html) => sanitizeHtml(html, { allowExternalImages: true })
 
     function parseMarkdown(content) {
       const text = stripInlineThinking(content)
@@ -538,7 +472,20 @@ export default {
       previewSrc.value = ''
     }
 
+    // 懒签名（P0-3）：mounted/updated 后对本条消息内的站内图片换签名 URL
+    const signCache = new Map()
+    const signAllImages = () => {
+      if (elRef.value) {
+        elRef.value.querySelectorAll('img[src^="/api/files/raw?path="]').forEach(img => {
+          signImageUrl(img, signCache)
+        })
+      }
+    }
+    onMounted(signAllImages)
+    onUpdated(signAllImages)
+
     return {
+      elRef,
       showPreview,
       previewSrc,
       hasToolLimitNote,
@@ -921,7 +868,7 @@ export default {
 
 .tool-call.todo-card {
   width: auto;
-  min-width: 400px;
+  min-width: min(400px, 100%);
   max-width: 480px;
   background: #f0f4ff;
   border: 1px solid #c7d7fd;
@@ -1020,5 +967,113 @@ export default {
   max-width: 90%;
   max-height: 90%;
   border-radius: 8px;
+}
+
+/* ===== P1-4 移动端断点 ===== */
+@media (max-width: 768px) {
+  .message {
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+
+  .message::before {
+    width: 28px;
+    height: 28px;
+    font-size: 11px;
+  }
+
+  .message-content,
+  .message-content.assistant-content {
+    max-width: 100%;
+    width: 100%;
+    min-width: 0;
+    padding: 8px 10px;
+  }
+
+  /* 图片与媒体自适应 */
+  .user-image {
+    max-width: 46vw;
+    max-height: 160px;
+  }
+
+  .user-media {
+    max-width: 78vw;
+    max-height: 200px;
+  }
+
+  .user-pdf {
+    max-width: 100%;
+    height: 300px;
+  }
+
+  .user-audio {
+    width: 100%;
+    max-width: 260px;
+  }
+
+  .user-file-link {
+    max-width: 100%;
+  }
+
+  /* 工具卡片 / 思考块全宽 */
+  .tool-call,
+  .think-section {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+  }
+
+  .tool-call.todo-card {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .tool-call-args pre,
+  .tool-result-content pre {
+    max-height: 200px;
+  }
+
+  /* 操作按钮横向滚动防溢出 */
+  .message-actions {
+    flex-wrap: wrap;
+    max-width: 100%;
+  }
+
+  .message-action-btn {
+    width: 32px;
+    height: 32px;
+  }
+}
+
+@media (max-width: 480px) {
+  .message::before {
+    width: 24px;
+    height: 24px;
+    font-size: 10px;
+  }
+
+  .user-image {
+    max-width: 60vw;
+    max-height: 130px;
+  }
+
+  .user-media {
+    max-width: 86vw;
+    max-height: 170px;
+  }
+
+  .user-pdf {
+    height: 240px;
+  }
+
+  .message-action-btn {
+    width: 34px;
+    height: 34px;
+  }
+
+  .image-preview {
+    max-width: 96%;
+    max-height: 82%;
+  }
 }
 </style>

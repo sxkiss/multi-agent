@@ -799,7 +799,13 @@ if os.path.exists(static_dir):
     @app.middleware("http")
     async def _no_cache_static_panel(request, call_next):
         response = await call_next(request)
-        if request.url.path in ("/static/platform_panel.html", "/static/connectors.html", "/static/browser.html"):
+        if request.url.path in ("/", "/index.html", "/static/index.html") or request.url.path.startswith("/static/assets/"):
+            # 首页与前端主资源禁缓存：vite 用固定文件名（无 hash），不改这里
+            # 浏览器会一直用磁盘缓存的旧 JS，导致发版后页面空白/行为陈旧
+            response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+            response.headers["Pragma"] = "no-cache"
+            response.headers["Expires"] = "0"
+        elif request.url.path in ("/static/platform_panel.html", "/static/connectors.html", "/static/browser.html"):
             response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
             response.headers["Pragma"] = "no-cache"
             response.headers["Expires"] = "0"

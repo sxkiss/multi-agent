@@ -25,6 +25,24 @@
   --bt-radius: 12px;
   --bt-radius-sm: 8px;
   --bt-transition: 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  /* P1-4 扩展令牌 */
+  --bt-hover: #f3f4f6;
+  --bt-code-bg: #f4f5f7;
+  --bt-code-border: #e5e7eb;
+  --bt-user-bubble-bg: #e3f2fd;
+  --bt-user-bubble-border: #d3e8ff;
+  --bt-think-bg: #f8f9fa;
+  --bt-think-text: #667085;
+  --bt-tool-warn-bg: #fff4e6;
+  --bt-tool-warn-border: #ffd699;
+  --bt-tool-ok-bg: #e6f7ff;
+  --bt-tool-ok-border: #91d5ff;
+  --bt-todo-bg: #f0f4ff;
+  --bt-todo-border: #c7d7fd;
+  --bt-todo-ok-bg: #f0faf4;
+  --bt-todo-ok-border: #a7e3c0;
+  --bt-overlay-bg: rgba(0, 0, 0, 0.7);
+  --bt-preview-bg: rgba(255, 255, 255, 0.82);
 }
 
 html[data-theme="dark"] {
@@ -39,6 +57,24 @@ html[data-theme="dark"] {
   --bt-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
   --bt-shadow-lg: 0 12px 40px rgba(0, 0, 0, 0.6);
   --bt-primary-soft: rgba(7, 193, 96, 0.16);
+  /* P1-4 扩展令牌（暗色值） */
+  --bt-hover: #232833;
+  --bt-code-bg: #12151b;
+  --bt-code-border: #2a2f3a;
+  --bt-user-bubble-bg: #12351f;
+  --bt-user-bubble-border: #1c4a2c;
+  --bt-think-bg: #1a1e26;
+  --bt-think-text: #a8b0bd;
+  --bt-tool-warn-bg: #2d2313;
+  --bt-tool-warn-border: #5c4517;
+  --bt-tool-ok-bg: #12293a;
+  --bt-tool-ok-border: #274d68;
+  --bt-todo-bg: #16203a;
+  --bt-todo-border: #2c3f6b;
+  --bt-todo-ok-bg: #12291d;
+  --bt-todo-ok-border: #245139;
+  --bt-overlay-bg: rgba(0, 0, 0, 0.78);
+  --bt-preview-bg: rgba(23, 26, 33, 0.88);
 }
 
 /* ---------- 全局基础 ---------- */
@@ -233,7 +269,7 @@ html[data-theme="dark"] .mode-status-bar,
 html[data-theme="dark"] .codex-bar { background: var(--bt-surface-2) !important; border-color: var(--bt-border) !important; color: var(--bt-text-2) !important; }
 
 /* ---------- 主题切换按钮 ---------- */
-#bt-theme-toggle {
+.theme-toggle-btn {
   position: fixed;
   right: 18px;
   bottom: 18px;
@@ -252,50 +288,12 @@ html[data-theme="dark"] .codex-bar { background: var(--bt-surface-2) !important;
   box-shadow: var(--bt-shadow);
   transition: all var(--bt-transition);
 }
-#bt-theme-toggle:hover {
+.theme-toggle-btn:hover {
   transform: translateY(-2px) scale(1.05);
   color: var(--bt-primary);
   border-color: var(--bt-primary);
   box-shadow: 0 6px 20px rgba(7, 193, 96, 0.25);
 }
-
-/* ---------- 快捷键提示 ---------- */
-#bt-shortcut-hint {
-  position: fixed;
-  right: 18px;
-  bottom: 68px;
-  z-index: 99999;
-  padding: 6px 10px;
-  border-radius: 8px;
-  background: rgba(31, 41, 55, 0.9);
-  color: #fff;
-  font-size: 12px;
-  opacity: 0;
-  transform: translateY(6px);
-  transition: all 0.25s;
-  pointer-events: none;
-}
-#bt-shortcut-hint.show { opacity: 1; transform: translateY(0); }
-
-/* ---------- 对话搜索框 ---------- */
-#bt-conv-search {
-  margin: 6px 10px 4px;
-  padding: 7px 10px;
-  border-radius: var(--bt-radius-sm);
-  border: 1px solid var(--bt-border);
-  background: var(--bt-surface-2);
-  color: var(--bt-text);
-  font-size: 13px;
-  width: calc(100% - 20px);
-  transition: all var(--bt-transition);
-}
-#bt-conv-search:focus {
-  outline: none;
-  border-color: var(--bt-primary);
-  box-shadow: 0 0 0 3px var(--bt-primary-soft);
-  background: var(--bt-surface);
-}
-#bt-conv-search::placeholder { color: var(--bt-text-3); }
 
 /* ---------- 消息操作按钮美化 ---------- */
 .message-action-btn {
@@ -306,3 +304,127 @@ html[data-theme="dark"] .codex-bar { background: var(--bt-surface-2) !important;
   background: var(--bt-primary-soft) !important;
   color: var(--bt-primary) !important;
 }
+
+/* ---------- P1-4 深色模式全量补全（scoped 样式里的硬编码浅色） ---------- */
+html[data-theme="dark"] .chat-main,
+html[data-theme="dark"] .chat-messages { background: var(--bt-bg) !important; }
+html[data-theme="dark"] .welcome-message h2 { color: var(--bt-text) !important; }
+html[data-theme="dark"] .suggestion-card {
+  background: var(--bt-surface-2) !important;
+  border-color: var(--bt-border) !important;
+  color: var(--bt-text-2) !important;
+}
+html[data-theme="dark"] .suggestion-card:hover {
+  background: var(--bt-hover) !important;
+  border-color: var(--bt-primary) !important;
+  color: var(--bt-text) !important;
+}
+html[data-theme="dark"] .think-section {
+  background: var(--bt-think-bg) !important;
+  color: var(--bt-think-text) !important;
+}
+html[data-theme="dark"] .tool-call {
+  background: var(--bt-tool-warn-bg) !important;
+  border-color: var(--bt-tool-warn-border) !important;
+}
+html[data-theme="dark"] .tool-call.completed {
+  background: var(--bt-tool-ok-bg) !important;
+  border-color: var(--bt-tool-ok-border) !important;
+}
+html[data-theme="dark"] .tool-name,
+html[data-theme="dark"] .message-content { color: var(--bt-text) !important; }
+html[data-theme="dark"] .tool-call-args pre,
+html[data-theme="dark"] .tool-result-content pre {
+  background: var(--bt-code-bg) !important;
+  border: 1px solid var(--bt-code-border) !important;
+  color: var(--bt-text-2) !important;
+}
+html[data-theme="dark"] .tool-call.todo-card {
+  background: var(--bt-todo-bg) !important;
+  border-color: var(--bt-todo-border) !important;
+}
+html[data-theme="dark"] .tool-call.todo-card.completed {
+  background: var(--bt-todo-ok-bg) !important;
+  border-color: var(--bt-todo-ok-border) !important;
+}
+html[data-theme="dark"] .todo-description { color: var(--bt-text) !important; }
+html[data-theme="dark"] .typing-dots { background: var(--bt-surface-2) !important; }
+html[data-theme="dark"] .chat-messages::-webkit-scrollbar-thumb { background: #3a4050; background-clip: content-box; }
+/* 用户历史气泡（MessageItem scoped） */
+html[data-theme="dark"] .message-content { background: transparent !important; }
+html[data-theme="dark"] .ai-chat-container .message.user .message-content,
+html[data-theme="dark"] .message.user .message-content {
+  background: var(--bt-user-bubble-bg) !important;
+  border-color: var(--bt-user-bubble-border) !important;
+}
+html[data-theme="dark"] .ai-chat-container .message.user .message-content {
+  background: linear-gradient(135deg, #12351f, #0e2a19) !important;
+}
+html[data-theme="dark"] .message.assistant .assistant-content {
+  background: var(--bt-surface-2) !important;
+  border-color: var(--bt-border) !important;
+  color: var(--bt-text) !important;
+}
+html[data-theme="dark"] .message.assistant .assistant-content::before { color: var(--bt-primary) !important; }
+/* 媒体与附件 */
+html[data-theme="dark"] .user-image,
+html[data-theme="dark"] .user-media,
+html[data-theme="dark"] .user-pdf { border-color: var(--bt-border) !important; }
+html[data-theme="dark"] .user-pdf { background: var(--bt-surface) !important; }
+html[data-theme="dark"] .user-audio { background: var(--bt-surface-2) !important; }
+html[data-theme="dark"] .user-file-link { background: var(--bt-surface-2) !important; border-color: var(--bt-border) !important; }
+html[data-theme="dark"] .user-file-link:hover { background: var(--bt-hover) !important; }
+html[data-theme="dark"] .message-action-btn { background: var(--bt-surface-2) !important; color: var(--bt-text-2) !important; }
+html[data-theme="dark"] .message-action-btn:hover { background: var(--bt-hover) !important; color: var(--bt-text) !important; }
+html[data-theme="dark"] .continue-btn { background: var(--bt-primary-soft) !important; border-color: var(--bt-primary) !important; }
+/* 输入区（ChatInput scoped） */
+html[data-theme="dark"] .input-wrapper { background: var(--bt-surface) !important; border-color: var(--bt-border) !important; }
+html[data-theme="dark"] .input-textarea { color: var(--bt-text) !important; }
+html[data-theme="dark"] .input-textarea:empty::before { color: var(--bt-text-3) !important; }
+html[data-theme="dark"] .input-textarea .file-tag { background: var(--bt-primary-soft) !important; color: var(--bt-primary) !important; border-color: var(--bt-primary) !important; }
+html[data-theme="dark"] .toolbar-button { color: var(--bt-text-2) !important; }
+html[data-theme="dark"] .toolbar-button:hover { background: var(--bt-hover) !important; color: var(--bt-text) !important; }
+html[data-theme="dark"] .ai-disclaimer { color: var(--bt-text-3) !important; }
+html[data-theme="dark"] .att-progress { background: var(--bt-preview-bg) !important; }
+html[data-theme="dark"] .att-progress-bar { background: var(--bt-code-bg) !important; }
+html[data-theme="dark"] .att-progress-text,
+html[data-theme="dark"] .att-file-name { color: var(--bt-text-2) !important; }
+/* 弹层（ChatInput scoped） */
+html[data-theme="dark"] .custom-popover { background: var(--bt-surface) !important; border-color: var(--bt-border) !important; }
+html[data-theme="dark"] .popover-header { background: transparent !important; color: var(--bt-text) !important; border-color: var(--bt-border) !important; }
+html[data-theme="dark"] .popover-close { color: var(--bt-text-3) !important; }
+html[data-theme="dark"] .popover-close:hover { background: var(--bt-hover) !important; color: var(--bt-text) !important; }
+html[data-theme="dark"] .batch-btn { background: var(--bt-surface-2) !important; border-color: var(--bt-border) !important; color: var(--bt-text-2) !important; }
+html[data-theme="dark"] .batch-btn:hover { background: var(--bt-primary-soft) !important; color: var(--bt-primary) !important; border-color: var(--bt-primary) !important; }
+html[data-theme="dark"] .popover-loading,
+html[data-theme="dark"] .popover-empty { color: var(--bt-text-3) !important; }
+html[data-theme="dark"] .tool-option:hover,
+html[data-theme="dark"] .model-option:hover,
+html[data-theme="dark"] .upload-option:hover { background: var(--bt-hover) !important; }
+html[data-theme="dark"] .tool-option.selected,
+html[data-theme="dark"] .model-option.selected { background: var(--bt-primary-soft) !important; }
+html[data-theme="dark"] .tool-option-name,
+html[data-theme="dark"] .model-option-name { color: var(--bt-text) !important; }
+html[data-theme="dark"] .tool-option-desc { color: var(--bt-text-3) !important; }
+html[data-theme="dark"] .tool-checkbox { background: var(--bt-surface-2) !important; border-color: var(--bt-border) !important; }
+html[data-theme="dark"] .tool-tooltip { background: var(--bt-surface-2) !important; color: var(--bt-text) !important; border: 1px solid var(--bt-border); }
+html[data-theme="dark"] .history-panel { background: var(--bt-surface) !important; border-color: var(--bt-border) !important; }
+html[data-theme="dark"] .history-panel-header { background: linear-gradient(to bottom, var(--bt-surface-2), var(--bt-surface)) !important; border-color: var(--bt-border) !important; }
+html[data-theme="dark"] .history-panel-header h4 { color: var(--bt-text) !important; }
+html[data-theme="dark"] .close-panel-btn { color: var(--bt-text-3) !important; }
+html[data-theme="dark"] .close-panel-btn:hover { background: var(--bt-hover) !important; color: var(--bt-text-2) !important; }
+html[data-theme="dark"] .history-empty { background: var(--bt-surface-2) !important; color: var(--bt-text-3) !important; }
+html[data-theme="dark"] .top-actions button { background: var(--bt-surface) !important; border-color: var(--bt-border) !important; color: var(--bt-text-2) !important; }
+html[data-theme="dark"] .top-actions button:disabled { background: var(--bt-surface-2) !important; border-color: var(--bt-border) !important; color: var(--bt-text-3) !important; }
+/* 集团组织架构（ChatMain scoped） */
+html[data-theme="dark"] .org-dept { background: var(--bt-surface) !important; border-color: var(--bt-border) !important; }
+html[data-theme="dark"] .org-member { color: var(--bt-text-2) !important; }
+html[data-theme="dark"] .org-member.empty { color: var(--bt-text-3) !important; }
+html[data-theme="dark"] .org-cap .r { background: var(--bt-surface-2) !important; color: var(--bt-text-2) !important; }
+html[data-theme="dark"] .org-arrow { color: var(--bt-text-3) !important; }
+/* 图片预览遮罩 */
+html[data-theme="dark"] .image-preview-overlay { background: var(--bt-overlay-bg) !important; }
+/* 模式切换 */
+html[data-theme="dark"] .mode-switch { background: var(--bt-surface-2) !important; }
+html[data-theme="dark"] .mode-switch button { color: var(--bt-text-2) !important; }
+html[data-theme="dark"] .mode-switch button.active { background: var(--bt-hover) !important; color: var(--bt-text) !important; }

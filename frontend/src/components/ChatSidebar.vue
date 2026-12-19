@@ -86,11 +86,24 @@
         </button>
       </div>
 
+      <!-- 历史搜索框 -->
+      <input
+        v-model="searchQuery"
+        class="conv-search"
+        type="text"
+        placeholder="🔍 搜索对话…"
+        autocomplete="off"
+      />
+
       <div v-if="conversations.length === 0" class="history-empty">
         <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#d1d5db" stroke-width="1.5">
           <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
         </svg>
         <p>暂无对话</p>
+      </div>
+
+      <div v-else-if="filteredConversations.length === 0" class="history-empty">
+        <p>无匹配会话</p>
       </div>
 
       <!-- 文件夹分组渲染（一级 = 主对话/子代理；二级 = 工作目录） -->
@@ -233,6 +246,7 @@ export default {
   ],
   data() {
     return {
+      searchQuery: '',
       selectMode: false,
       selectedIds: [],
       historyOpen: false,
@@ -243,14 +257,17 @@ export default {
     isAllSelected() {
       return this.conversations.length > 0 && this.selectedIds.length === this.conversations.length
     },
+    filteredConversations() {
+      const q = this.searchQuery.trim().toLowerCase()
+      if (!q) return this.conversations
+      return this.conversations.filter(
+        c => (c.title || c.name || '').toLowerCase().includes(q)
+      )
+    },
     folderGroups() {
-      // 统一分类规则：一级 = 主对话 / 子代理；二级 = 工作目录
-      //  - group 模式：source=single && is_group → 集团对话(主)；source=crew → 集团子代理；其余 single → 单 Agent
-      //  - single 模式：source=single && !is_group → 单 Agent 主对话；其余 → 子代理
-      //  - opencode/claude/codex 模式：source=<mode> → 主对话（CLI 无子代理概念）
-      // 每个一级分类下，按 workspace（工作目录）再细分二级，未指定目录归入「未分类目录」
       const folders = []
       const mode = this.chatMode || 'group'
+      const source = this.filteredConversations
 
       // 把一组会话按工作目录分组，返回二级 folder 列表
       const byWorkspace = (items, label) => {
@@ -277,14 +294,14 @@ export default {
 
       if (mode === 'group') {
         // 主对话（集团对话） + 单 Agent（主对话）
-        const mainChats = this.conversations.filter(
+        const mainChats = source.filter(
           c => c.source === 'single' && c.is_group
         )
-        const singleChats = this.conversations.filter(
+        const singleChats = source.filter(
           c => c.source === 'single' && !c.is_group
         )
         // 子代理（集团子代理）
-        const subChats = this.conversations.filter(c => c.source === 'crew')
+        const subChats = source.filter(c => c.source === 'crew')
 
         if (mainChats.length > 0) {
           folders.push({
@@ -311,10 +328,10 @@ export default {
           })
         }
       } else if (mode === 'single') {
-        const mainChats = this.conversations.filter(
+        const mainChats = source.filter(
           c => c.source === 'single' && !c.is_group
         )
-        const subChats = this.conversations.filter(
+        const subChats = source.filter(
           c => c.source !== 'single' || c.is_group
         )
         if (mainChats.length > 0) {
@@ -335,8 +352,8 @@ export default {
         }
       } else if (['opencode', 'claude', 'codex'].includes(mode)) {
         // CLI 模式：source=<mode> 全部作为主对话；其它来源（如历史混合）作子代理
-        const mainChats = this.conversations.filter(c => c.source === mode)
-        const subChats = this.conversations.filter(c => c.source !== mode && c.source)
+        const mainChats = source.filter(c => c.source === mode)
+        const subChats = source.filter(c => c.source !== mode && c.source)
         if (mainChats.length > 0) {
           folders.push({
             path: `__${mode}_main__`,
@@ -355,13 +372,13 @@ export default {
         }
       } else {
         // 兜底：按原逻辑
-        const mainChats = this.conversations.filter(
+        const mainChats = source.filter(
           c => c.source === 'single' && c.is_group
         )
-        const singleChats = this.conversations.filter(
+        const singleChats = source.filter(
           c => c.source === 'single' && !c.is_group
         )
-        const subChats = this.conversations.filter(c => c.source === 'crew')
+        const subChats = source.filter(c => c.source === 'crew')
         if (mainChats.length > 0) folders.push({ path: '__group_main__', name: '集团对话（主对话）', items: mainChats })
         if (singleChats.length > 0) folders.push({ path: '__single_main__', name: '单 Agent（主对话）', items: singleChats })
         if (subChats.length > 0) folders.push({ path: '__group_sub__', name: '集团子代理', items: subChats })
@@ -563,6 +580,27 @@ export default {
 .batch-del-btn:not(:disabled):hover {
   background: #dc2626;
 }
+
+/* 历史搜索框（跟随全局主题变量） */
+.conv-search {
+  margin: 6px 10px 4px;
+  padding: 7px 10px;
+  border-radius: var(--bt-radius-sm, 8px);
+  border: 1px solid var(--bt-border, #e5e7eb);
+  background: var(--bt-surface-2, #f9fafb);
+  color: var(--bt-text, #111827);
+  font-size: 13px;
+  width: calc(100% - 20px);
+  box-sizing: border-box;
+  transition: all var(--bt-transition, 0.2s);
+}
+.conv-search:focus {
+  outline: none;
+  border-color: var(--bt-primary, #07c160);
+  box-shadow: 0 0 0 3px var(--bt-primary-soft, rgba(7, 193, 96, 0.15));
+  background: var(--bt-surface, #fff);
+}
+.conv-search::placeholder { color: var(--bt-text-3, #9ca3af); }
 
 .history-list-header h4 {
   font-size: 13px;

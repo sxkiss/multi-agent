@@ -13,9 +13,11 @@ export default defineConfig({
         index: resolve(__dirname, 'index.html')
       },
       output: {
-        entryFileNames: 'assets/[name].[hash].js',
-        chunkFileNames: 'assets/[name].[hash].js',
-        assetFileNames: 'assets/[name].[hash][extname]'
+        // 稳定文件名（不带 hash）：根目录 index.html 引用 /static/assets/index.[ext]
+        // 不再硬编码 hash 文件名，build 后经 package.json build script 的 cp 步骤自动同步，引用永不失配
+        entryFileNames: 'assets/[name].js',
+        chunkFileNames: 'assets/[name].js',
+        assetFileNames: 'assets/[name][extname]'
       }
     }
   },
