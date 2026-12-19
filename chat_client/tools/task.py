@@ -182,7 +182,7 @@ _MEMBER_INHERIT_KEYS = (
     "reasoning_effort", "thinking", "web_search", "base_dir", "workspace",
     "sessions_dir", "sliding_window_size", "rag_trigger_threshold",
     "rag_retrieval_count", "rag_final_count", "context_window_kb",
-    "use_global_rag", "use_external_kb", "use_document_kb",
+    "use_global_rag", "use_external_kb", "use_document_kb", "use_session_rag",
     "embedding_api_key", "embedding_base_url", "embedding_model_name",
     "global_kb_agent_id", "mem0_api_url", "enable_mcp", "mcp_config_path",
     "tool_parallel_force", "tool_parallel_deny", "tool_gate_enabled",

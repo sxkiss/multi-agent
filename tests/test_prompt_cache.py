@@ -91,6 +91,8 @@ def test_build_messages_injects_context_outside_system(tmp_path):
 
     assert first[0] == second[0]
     assert first[0] == {"role": "system", "content": "静态系统提示"}
-    assert first[-2] == {"role": "user", "content": "[参考资料]\n参考资料 A"}
-    assert first[-1]["role"] == "user"
-    assert first[-1]["content"] == "当前问题"
+    # 参考资料追加到末尾，不插入历史中间，避免破坏 prompt 缓存前缀
+    assert first[-1] == {"role": "user", "content": "[参考资料]\n参考资料 A"}
+    assert first[-2] == {"role": "user", "content": "当前问题"}
+    # 前缀（除末尾参考资料外）在两次调用间完全一致，保证缓存命中
+    assert first[:-1] == second[:-1]

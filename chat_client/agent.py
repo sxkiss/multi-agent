@@ -319,6 +319,13 @@ class Agent:
         # 文档知识库开关（本机 knowledge/ 目录，与 mem0 记忆独立）
         # 与 use_global_rag 的区别：mem0 存"记忆/偏好"，这里存"文档/资料"
         self.use_document_kb = self.config.get("use_document_kb", True)
+
+        # 会话级 RAG 开关：未显式配置时跟随 use_global_rag，
+        # 避免关掉全局记忆后会话检索仍在注入。
+        _use_session_rag = self.config.get("use_session_rag")
+        if _use_session_rag is None:
+            _use_session_rag = self.use_global_rag
+        self.use_session_rag = bool(_use_session_rag)
         self._doc_kb = None  # 懒加载（首次检索时才建 embedding 客户端）
         
         # Code mode configuration
@@ -1089,7 +1096,7 @@ Here is some useful information about the environment you are running in:
                     logger.info("[KB] Document context injected, hits count: %d", len(kb_hits))
 
             # 检查触发条件
-            if self.memory.get_total_rounds() > self.rag_trigger_threshold:
+            if self.use_session_rag and self.memory.get_total_rounds() > self.rag_trigger_threshold:
                 
                 # 排除当前滑动窗口中的 ID 以避免重复
                 sliding_window = self.memory.get_sliding_window()
@@ -2961,15 +2968,7 @@ Here is some useful information about the environment you are running in:
 
         if context_str:
             context_msg = {"role": "user", "content": f"[参考资料]\n{context_str}"}
-            last_user_idx = -1
-            for i in range(len(messages) - 1, -1, -1):
-                if messages[i].get("role") == "user":
-                    last_user_idx = i
-                    break
-            if last_user_idx >= 0:
-                messages.insert(last_user_idx, context_msg)
-            else:
-                messages.append(context_msg)
+            messages.append(context_msg)
 
         # 清理历史消息中非法 JSON 的 tool_calls，防止 API 400 错误
         return self._sanitize_messages_for_api(messages)
