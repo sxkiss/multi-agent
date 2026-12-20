@@ -151,6 +151,9 @@ class CodexEventTransformer:
                     results.append(("message", text))
             elif item_type == "error":
                 msg = item.get("message", "codex 错误")
+                # 非致命提示：skills 超出上下文预算被裁剪，对话仍会正常完成
+                if item.get("severity") == "warning" or "Exceeded skills context budget" in msg:
+                    return results
                 results.append(("error", {"data": msg[:500]}))
             elif item_type == "tool_use":
                 tool_name = item.get("name", "")
