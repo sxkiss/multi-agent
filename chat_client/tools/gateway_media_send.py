@@ -60,7 +60,9 @@ _MEDIA_EXTS: dict[str, str] = {
     "flac": "audio", "aac": "audio", "wma": "audio", "opus": "audio",
 }
 
-_SESSION_ID_RE = re.compile(r"^gw_(\w+)_(.+)$")
+# channel_type 可能含连字符（如 cmcc-newmsg），与 session_id_for 的
+# _safe_session_component 白名单 [A-Za-z0-9_.:@-] 对齐，用 [\w.-]+ 匹配第一段。
+_SESSION_ID_RE = re.compile(r"^gw_([\w.-]+)_(.+)$")
 
 
 def _guess_media_type(path: str) -> str:
@@ -110,7 +112,7 @@ def _send_media_sync(path: str, caption: str, media_type: str,
         return _xml_response(
             "error",
             f"未找到 {channel_type} 通道实例（通道可能未启动）。"
-            "请先在面板「📡 通道」启动 {channel_type}，再重试。"
+            f"请先在面板「📡 通道」启动 {channel_type}，再重试。"
         )
     channel = mgr.get_channel(channel_id)
     if channel is None:
