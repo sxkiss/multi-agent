@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<title>dsh 管理面板</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:#f8fafc;color:#1e293b;min-height:100vh}
+.wrap{max-width:760px;margin:0 auto;padding:24px 16px;display:flex;flex-direction:column;gap:16px}
+h1{font-size:20px;font-weight:700;margin-bottom:8px;color:#0f172a}
+h2{font-size:14px;font-weight:600;color:#374151;margin-bottom:8px;padding-bottom:4px;border-bottom:1px solid #e5e7eb}
+.card{background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:16px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+.status-row{font-size:13px;line-height:1.8}
+label{display:block;font-size:12px;font-weight:500;color:#6b7280;margin-bottom:4px;margin-top:10px}
+input,select{width:100%;padding:7px 10px;border:1px solid #d1d5db;border-radius:7px;font-size:13px;outline:none;transition:border-color .15s}
+input:focus,select:focus{border-color:#2563eb;box-shadow:0 0 0 2px #2563eb20}
+button{background:#2563eb;color:#fff;border:none;border-radius:7px;padding:8px 16px;font-size:13px;cursor:pointer;margin-top:12px;transition:background .15s}
+button:hover{background:#1d4ed8}
+button:active{background:#1e40af}
+.small{font-size:11px;color:#9ca3af;display:block;margin-top:6px}
+.err{color:#dc2626}
+.saved{color:#059669}
+.badge{display:inline-block;padding:2px 8px;border-radius:12px;font-size:11px;font-weight:500}
+.badge-ok{background:#dcfce7;color:#16a34a}
+.badge-bad{background:#fee2e2;color:#dc2626}
+code{background:#f1f5f9;padding:1px 5px;border-radius:4px;font-size:12px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div>
+    <h1>dsh 管理面板</h1>
+    <p class="small">配置 ~/.dsh/profiles/multi/cordis.patch.yml（DeepSeek Harness 自定义上游路由）</p>
+  </div>
+
+  <!-- 运行状态 -->
+  <div class="card">
+    <h2>运行状态</h2>
+    <div class="status-row" id="statusRow">加载中...</div>
+  </div>
+
+  <!-- 上游配置 -->
+  <div class="card">
+    <h2>上游配置（multi profile）</h2>
+    <label>API Base URL</label>
+    <input id="cfgBaseUrl" placeholder="http://127.0.0.1:3333/v1">
+    <label>模型 (models[].id)</label>
+    <input id="cfgModel" placeholder="auto">
+    <span class="small">API Key 自动取主服务 config.json 的 api_key，经环境变量 DSH_UPSTREAM_API_KEY 注入，无需在此填写。</span>
+    <button onclick="saveConfig()">保存配置</button>
+    <span class="small" id="saveMsg"></span>
+  </div>
+
+  <!-- 快捷操作 -->
+  <div class="card">
+    <h2>快捷操作</h2>
+    <button onclick="testDsh()" style="background:#7c3aed">测试 dsh CLI</button>
+    <span class="small" id="testMsg"></span>
+  </div>
+</div>
+
+<script src="/static/js/panel-auth.js"></script>
+<script>
+const $ = id => document.getElementById(id)
+function api(url, opts) {
+  return fetch(url, PanelAuth.authOpts(opts)).then(r => r.json())
+}
+
+async function load() {
+  await loadConfig()
+  await loadStatus()
+}
+
+async function loadConfig() {
+  const d = await api('/api/dsh/cli-config')
+  if (!d.status) return
+  const g = d.data
+  $('cfgBaseUrl').value = g.base_url || 'http://127.0.0.1:3333/v1'
+  $('cfgModel').value = g.model || 'auto'
+}
+
+async function saveConfig() {
+  const d = await api('/api/dsh/cli-config', {
+    method: 'POST', headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({
+      base_url: $('cfgBaseUrl').value.trim(),
+      model: $('cfgModel').value.trim() || 'auto',
+    })
+  })
+  if (d.status) {
+    $('saveMsg').textContent = '已保存 ✓ patch 配置已重写'
+    $('saveMsg').className = 'small saved'
+  } else {
+    $('saveMsg').textContent = '保存失败: ' + (d.msg||'')
+    $('saveMsg').className = 'small err'
+  }
+}
+
+async function loadStatus() {
+  const d = await api('/api/dsh/status')
+  if (!d.status) { setStatus('加载状态失败', 'err'); return }
+  const s = d.data
+  const binary = s.binary || '未找到'
+  const available = s.available
+  setStatus(
+    `<span class="badge ${available ? 'badge-ok' : 'badge-bad'}">${available ? '可用' : '不可用'}</span> ` +
+    `dsh 二进制: <code>${binary}</code>`
+  )
+}
+
+function setStatus(html, cls) {
+  $('statusRow').innerHTML = `<span class="${cls}">${html}</span>`
+}
+
+async function testDsh() {
+  $('testMsg').textContent = '测试中...'
+  $('testMsg').className = 'small'
+  try {
+    const r = await fetch('/api/dsh/test', PanelAuth.authOpts({ method: 'POST' }))
+    const d = await r.json()
+    if (d.status) {
+      $('testMsg').textContent = '测试成功 ✓ ' + (d.data.version || 'dsh CLI 工作正常')
+      $('testMsg').className = 'small saved'
+    } else {
+      $('testMsg').textContent = '测试失败: ' + (d.msg || d.error || '')
+      $('testMsg').className = 'small err'
+    }
+  } catch(e) {
+    $('testMsg').textContent = '测试异常: ' + e.message
+    $('testMsg').className = 'small err'
+  }
+}
+
+load()
+</script>
+</body>
+</html>

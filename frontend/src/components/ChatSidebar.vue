@@ -364,7 +364,7 @@ export default {
             children: byWorkspace(subChats, '__single_sub__'),
           })
         }
-      } else if (['opencode', 'claude', 'codex'].includes(mode)) {
+      } else if (['opencode', 'claude', 'codex', 'dsh'].includes(mode)) {
         // CLI 模式：source=<mode> 全部作为主对话；其它来源（如历史混合）作子代理
         const mainChats = source.filter(c => c.source === mode)
         const subChats = source.filter(c => c.source !== mode && c.source)

@@ -119,7 +119,7 @@ class SessionMixin:
         #   single  → 仅 native（单 Agent 主对话）
         #   opencode/claude/codex → 各自 db 全量
         raw_mode = str(get.get('mode', '')).strip().lower() or 'group'
-        mode = raw_mode if raw_mode in ('group', 'single', 'opencode', 'claude', 'codex') else 'group'
+        mode = raw_mode if raw_mode in ('group', 'single', 'opencode', 'claude', 'codex', 'dsh') else 'group'
         # source 参数（旧兼容，保留）
         source_param = str(get.get('source', '')).strip().lower()
         sessions = []
@@ -179,6 +179,24 @@ class SessionMixin:
             except Exception:
                 logger.warning("codex 历史查询异常，跳过", exc_info=True)
 
+        # ── dsh 全局历史 ──────────────────────────────────────────────────────
+        if source_param in ('dsh', '') and mode == 'dsh':
+            try:
+                from chat_client.dsh_bridge import query_dsh_sessions
+                dsh_sessions = query_dsh_sessions(workspace_filter)
+                for s in dsh_sessions:
+                    ts = s.get("time_updated", 0)
+                    sessions.append({
+                        "session_id": s["id"],
+                        "title": s.get("title", "dsh 会话"),
+                        "timestamp": ts,
+                        "time_str": datetime.datetime.fromtimestamp(ts / 1000).astimezone().strftime('%Y-%m-%d %H:%M:%S') if ts else "",
+                        "workspace": s.get("cwd", ""),
+                        "source": "dsh",
+                    })
+            except Exception:
+                logger.warning("dsh 历史查询异常，跳过", exc_info=True)
+
         # ── native 历史（group / single 模式各自过滤）─────────────────────
         if mode in ('group', 'single'):
             pass
@@ -188,7 +206,7 @@ class SessionMixin:
         if mode in ('group', 'single'):
             sessions_dir = os.path.join(self.plugin_path, 'sessions')
             # CLI 会话 ID 前缀（这些是 opencode/claude/codex 模式，不应混入 native 历史）
-            _cli_prefixes = ('ses_', 'agent-', 'rollout-')
+            _cli_prefixes = ('ses_', 'agent-', 'rollout-', 'session-')
 
             def _read_session_meta(session_path) -> dict:
                 try:
@@ -452,6 +470,16 @@ class SessionMixin:
             except Exception:
                 return public.return_data(True, data=[])
 
+# ── dsh 会话历史 ──────────────────────────────────────────────────────
+        if re.match(r"^session-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", session_id or ""):
+            try:
+                from chat_client.dsh_bridge import query_dsh_history
+                history = query_dsh_history(session_id)
+                return public.return_data(True, data=history)
+            except Exception:
+                logger.warning("dsh 历史查询异常", exc_info=True)
+                return public.return_data(True, data=[])
+
     def del_chat(self, get):
         session_id = get.get('session_id')
         if not session_id:
@@ -507,6 +535,17 @@ class SessionMixin:
                     logger.warning("接口异常已脱敏对外返回", exc_info=True)
                     return public.returnMsg(False, '删除失败')
             return public.returnMsg(False, "codex 会话文件不存在")
+
+# ── dsh 会话：从 ~/.dsh 会话存储删除对应 session json ──────
+        if re.match(r"^session-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", session_id or ""):
+            _dsh_file = os.path.expanduser(f"~/.dsh/storages/session_projcache/sessions/{session_id}.json")
+            if os.path.isfile(_dsh_file):
+                try:
+                    os.remove(_dsh_file)
+                    return public.returnMsg(True, "删除成功")
+                except Exception:
+                    logger.warning("接口异常已脱敏对外返回", exc_info=True)
+                    return public.returnMsg(False, '删除失败')
 
         # ── native 会话：删除本地 sessions 目录 ──────────────────────────
         import shutil

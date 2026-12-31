@@ -238,6 +238,46 @@ class ChatFlowMixin:
                 "started": True,
             })
 
+        # ── dsh 模式 ──────────────────────────────────────────────
+        if mode == 'dsh':
+            from chat_client.dsh_bridge import run_dsh_chat
+            model = str(get.get('model', 'auto')).strip() or 'auto'
+            system_prompt = self._resolve_template_system_prompt(get, cfg_key='opencode')
+            # RAG 上下文注入（全局 Mem0，适用于子进程模式）
+            system_prompt = self._inject_rag_context(get, system_prompt, user_input)
+            workspace = self._resolve_request_workspace(get, session_id)
+            try:
+                if workspace:
+                    _md = os.path.join(self.plugin_path, 'sessions', session_id)
+                    os.makedirs(_md, exist_ok=True)
+                    _mf = os.path.join(_md, 'meta.json')
+                    _m = {}
+                    if os.path.exists(_mf):
+                        try:
+                            with open(_mf, 'r', encoding='utf-8') as _f:
+                                _m = json.load(_f) or {}
+                        except Exception:
+                            _m = {}
+                    _m['workspace'] = workspace
+                    _m['source'] = 'dsh'
+                    with open(_mf, 'w', encoding='utf-8') as _f:
+                        json.dump(_m, _f, ensure_ascii=False)
+            except Exception:
+                logger.warning("dsh 模式持久化 workspace 到 meta.json 失败", exc_info=True)
+            t = threading.Thread(
+                target=run_dsh_chat,
+                args=(session_id, user_input, job, model, system_prompt, workspace, 'max', '', ''),
+                name=f"dsh-chat-{job.key}",
+                daemon=True,
+            )
+            t.start()
+            logger.info("[chat_start][dsh] sp=%r ws=%r", (system_prompt or '')[:60], workspace)
+            return public.return_data(True, data={
+                "session_id": session_id,
+                "job": job.key,
+                "started": True,
+            })
+
         # ── native 模式（默认） ──────────────────────────────────────
         _t0 = time.time()
         agent, user_input, err = self._build_chat_agent(get)

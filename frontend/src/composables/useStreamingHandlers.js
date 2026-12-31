@@ -233,6 +233,12 @@ function createStreamingHandlers(deps) {
           activeSessionId = meta.codex_thread_id
           localStorage.setItem('ai_last_conversation_id', String(meta.codex_thread_id))
         }
+        // dsh headless 经 meta_info 回传真实 sessionId
+        if (chatMode.value === 'dsh' && meta.dsh_session_id) {
+          currentConversationId.value = meta.dsh_session_id
+          activeSessionId = meta.dsh_session_id
+          localStorage.setItem('ai_last_conversation_id', String(meta.dsh_session_id))
+        }
       },
       onCompactSummary: (data) => {
         if (!isMine()) return
