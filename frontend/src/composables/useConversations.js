@@ -79,7 +79,7 @@ function createConversations(deps) {
     // mode 参数（后端严格按 mode 过滤，group 不会拉到 opencode/claude/codex）
     params.set('mode', mode)
     // workspace 过滤
-    const isCliMode = ['opencode', 'claude', 'codex', 'single'].includes(mode)
+    const isCliMode = ['opencode', 'claude', 'codex', 'dsh', 'single'].includes(mode)
     const ws = (isCliMode && ocWorkspace.value.trim()) ? ocWorkspace.value.trim()
       : (mode === 'group' && groupWorkspace.value.trim()) ? groupWorkspace.value.trim() : ''
     if (ws) params.set('workspace', ws)
@@ -128,7 +128,7 @@ function createConversations(deps) {
     if (convo) {
       if (convo.workspace) {
         const m = chatMode.value || 'group'
-        if (['opencode', 'claude', 'codex', 'single'].includes(m)) {
+        if (['opencode', 'claude', 'codex', 'dsh', 'single'].includes(m)) {
           ocWorkspace.value = convo.workspace
         } else if (m === 'group') {
           groupWorkspace.value = convo.workspace
@@ -138,8 +138,8 @@ function createConversations(deps) {
       // 避免点开历史会话时被强制切回 opencode/claude/codex/single，导致集团模式失灵。
       const src = convo.source || ''
       // 若 workspace 已回填或会话源为 opencode/claude/codex/single，按当前模式+目录重查历史
-      const curWs = (['opencode', 'claude', 'codex', 'single'].includes(chatMode.value) ? ocWorkspace.value : groupWorkspace.value).trim()
-      if (curWs || (['opencode', 'claude', 'codex', 'single'].includes(src))) {
+      const curWs = (['opencode', 'claude', 'codex', 'dsh', 'single'].includes(chatMode.value) ? ocWorkspace.value : groupWorkspace.value).trim()
+      if (curWs || (['opencode', 'claude', 'codex', 'dsh', 'single'].includes(src))) {
         loadConversations()
       }
     }

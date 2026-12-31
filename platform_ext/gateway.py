@@ -123,6 +123,20 @@ _PLATFORM_META: dict[str, dict[str, Any]] = {
         ],
         "note": "webhook-api 作为一个独立 IM 消息平台（HTTP 收发，无需 SDK）",
     },
+    "cmcc-newmsg": {
+        "label": "中国移动新消息",
+        "config_fields": [
+            {"name": "api_key", "type": "password", "required": True,
+             "placeholder": "API Key（ak_xxx 或 app_xxx）"},
+            {"name": "server_url", "type": "string", "required": False,
+             "placeholder": "WebSocket 地址，默认 wss://5gvas01.cmicmaap.com/gtw-ai/openclaw/ws/msg"},
+            {"name": "upload_url", "type": "string", "required": False,
+             "placeholder": "富媒体上传地址，默认 https://5gvas01.cmicmaap.com/gtw-ai/openclaw/api"},
+            {"name": "version", "type": "string", "required": False,
+             "placeholder": "插件版本号，默认 2.2"},
+        ],
+        "note": "中国移动新消息（5G 消息）通道，WebSocket 长连收发文本+富媒体，需 API Key",
+    },
 }
 
 # 对齐底层通道 SDK 的 SUPPORTED_CHANNEL_KINDS（动态枚举，自动同步新平台）
@@ -471,10 +485,10 @@ def _sdk_available(kind: str) -> bool:
     # 三个调用点便会提前 return，webhook 永远走不到 _ensure_deps 自检/自动安装，最终静默跳过。
     # 用 find_spec 只定位模块、不执行顶层 import，缺第三方依赖时仍返回 True，
     # 让流程继续进入 _ensure_deps("webhook") 检出并自动安装 aiohttp。
-    if kind == "webhook":
+    if kind in ("webhook", "cmcc-newmsg"):
         try:
             import importlib.util
-            return importlib.util.find_spec("platform_ext.gateway_webhook") is not None
+            return importlib.util.find_spec(f"platform_ext.gateway_{kind.replace('-', '_')}") is not None
         except (ImportError, ValueError, AttributeError):
             return False
     # 平台 SDK 模块路径：octop_gateway.channels.<kind>（对齐底层 _CHANNEL_MAP）
@@ -534,6 +548,8 @@ _RUNTIME_DEPS: dict[str, dict[str, str]] = {
     # webhook 无平台 SDK，但经 octop_gateway.channel 顶层 import 传递依赖 aiohttp；
     # 缺它时 gateway_webhook 无法 import、通道静默跳过。纳入自检以便明确报错并自动安装。
     "webhook": {"aiohttp": "aiohttp"},
+    # cmcc-newmsg 同理：WebSocket 走 websockets，富媒体上传走 aiohttp
+    "cmcc-newmsg": {"aiohttp": "aiohttp", "websockets": "websockets"},
 }
 
 
@@ -609,13 +625,26 @@ def _get_manager():
     if _manager is not None:
         return _manager
     from octop_gateway import ChannelManager
+    from octop_gateway.media import FileSystemMediaBackend
     from platform_ext.gateway_processor import make_processor, _pre_lock_cancel_handler
+
+    # SDK 默认 media_backend 以 "/" 为根，落盘 key 形如 cmcc-newmsg/<id>/xxx，
+    # 会去写 /cmcc-newmsg → PermissionError（非 root 必失败，图片收不到）。
+    # 显式指定可写根：workspace/（同时在 file_routes 的 serve 白名单内，
+    # _normalize_image_blocks 才允许本地路径转 data URI）。
+    media_root = os.path.join(PROJECT_ROOT, "workspace", "gateway_media")
+    try:
+        os.makedirs(media_root, exist_ok=True)
+    except OSError:
+        media_root = os.path.join(PROJECT_ROOT, "tmp", "gateway_media")
+        os.makedirs(media_root, exist_ok=True)
 
     _manager = ChannelManager(
         workers_per_channel=2,
         queue_maxsize=200,
         processor=make_processor(),
         on_pre_lock=_pre_lock_cancel_handler,
+        media_backend=FileSystemMediaBackend(media_root),
     )
     return _manager
 
@@ -645,6 +674,12 @@ async def _start_instance(instance_id: str, kind: str, cfg: dict[str, Any]) -> s
         if not webhook_cfg.get("channel_name"):
             webhook_cfg["channel_name"] = str(cfg.get("channel_name") or instance_id)
         channel = build_webhook_channel(make_processor(), config=webhook_cfg, channel_id=instance_id)
+        channel_id = await mgr.add_channel(channel)
+    elif kind == "cmcc-newmsg":
+        # 中国移动新消息（5G 消息）：自定义 BaseChannel，WebSocket 长连收发。
+        from platform_ext.gateway_cmcc_newmsg import build_cmcc_newmsg_channel
+        from platform_ext.gateway_processor import make_processor
+        channel = build_cmcc_newmsg_channel(make_processor(), config=dict(norm_cfg), channel_id=instance_id)
         channel_id = await mgr.add_channel(channel)
     else:
         channel_id = await mgr.add_channel(channel_type=kind, config=norm_cfg)

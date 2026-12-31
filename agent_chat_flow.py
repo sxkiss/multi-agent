@@ -65,10 +65,13 @@ class ChatFlowMixin:
 
         mode = str(get.get('mode', '')).strip().lower()
         user_input = str(get.get('message', '')).strip()
-        if not user_input:
+        # 图片/附件可单独成消息（IM 通道常见）：message 为空但带 images 时放行，
+        # 由 _build_chat_agent 把 images 合并进 user_input；两者皆空才是真缺参。
+        has_images = bool(get.get('images'))
+        if not user_input and not has_images:
             return public.returnMsg(False, "缺少参数 message")
 
-        label = str(user_input)[:36]
+        label = str(user_input)[:36] if user_input else "[图片消息]"
         job = chat_jobs.create_if_idle(session_id, label)
         if job is None:
             return public.returnMsg(
@@ -232,6 +235,46 @@ class ChatFlowMixin:
             )
             t.start()
             logger.info("[chat_start][codex] sp=%r ws=%r base=%s", (system_prompt or '')[:60], workspace, custom_base_url)
+            return public.return_data(True, data={
+                "session_id": session_id,
+                "job": job.key,
+                "started": True,
+            })
+
+        # ── dsh 模式 ──────────────────────────────────────────────
+        if mode == 'dsh':
+            from chat_client.dsh_bridge import run_dsh_chat
+            model = str(get.get('model', 'auto')).strip() or 'auto'
+            system_prompt = self._resolve_template_system_prompt(get, cfg_key='opencode')
+            # RAG 上下文注入（全局 Mem0，适用于子进程模式）
+            system_prompt = self._inject_rag_context(get, system_prompt, user_input)
+            workspace = self._resolve_request_workspace(get, session_id)
+            try:
+                if workspace:
+                    _md = os.path.join(self.plugin_path, 'sessions', session_id)
+                    os.makedirs(_md, exist_ok=True)
+                    _mf = os.path.join(_md, 'meta.json')
+                    _m = {}
+                    if os.path.exists(_mf):
+                        try:
+                            with open(_mf, 'r', encoding='utf-8') as _f:
+                                _m = json.load(_f) or {}
+                        except Exception:
+                            _m = {}
+                    _m['workspace'] = workspace
+                    _m['source'] = 'dsh'
+                    with open(_mf, 'w', encoding='utf-8') as _f:
+                        json.dump(_m, _f, ensure_ascii=False)
+            except Exception:
+                logger.warning("dsh 模式持久化 workspace 到 meta.json 失败", exc_info=True)
+            t = threading.Thread(
+                target=run_dsh_chat,
+                args=(session_id, user_input, job, model, system_prompt, workspace, 'max', '', ''),
+                name=f"dsh-chat-{job.key}",
+                daemon=True,
+            )
+            t.start()
+            logger.info("[chat_start][dsh] sp=%r ws=%r", (system_prompt or '')[:60], workspace)
             return public.return_data(True, data={
                 "session_id": session_id,
                 "job": job.key,

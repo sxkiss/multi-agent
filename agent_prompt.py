@@ -213,8 +213,19 @@ class PromptMixin:
             # 本地路径：必须落在白名单根内，防目录穿越
             try:
                 # realpath 解析软链，防白名单根内的软链指向外部文件
-                p = os.path.realpath(url if os.path.isabs(url)
-                                     else os.path.join(BASE_DIR, url))
+                if os.path.isabs(url):
+                    p = os.path.realpath(url)
+                else:
+                    # 相对路径候选基目录：BASE_DIR 优先，其次通道入站媒体根
+                    # （weixin/cmcc-newmsg 等通道把图片落在 workspace/gateway_media/ 下，
+                    #  传来的相对路径不带该前缀，2026-12-30 修复）
+                    _cands = [BASE_DIR,
+                              os.path.join(BASE_DIR, "workspace", "gateway_media")]
+                    _hit = os.path.realpath(
+                        next((os.path.join(b, url) for b in _cands
+                              if os.path.isfile(os.path.join(b, url))),
+                             os.path.join(BASE_DIR, url)))
+                    p = _hit
                 roots = [os.path.realpath(r) for r in __import__("file_routes").get_serve_roots()]
                 if not any(p == r or p.startswith(r + os.sep) for r in roots):
                     logger.warning("[安全] 图片路径越界被拒: %s", url)

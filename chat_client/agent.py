@@ -2012,6 +2012,11 @@ Here is some useful information about the environment you are running in:
             result_holder = {"result": None, "error": None, "done": False}
 
             def _target():
+                # 内层线程必须恢复 job 上下文：threading.local 不跨线程继承，
+                # 否则 _current_session_id() 为 None → SendMedia/WeChatRoute 等
+                # 依赖会话上下文的工具报「无法定位目标通道」。
+                if ctx_job is not None:
+                    _restore_job_ctx(ctx_job)
                 r, e = _execute()
                 result_holder["result"] = r
                 result_holder["error"] = e
@@ -2789,14 +2794,33 @@ Here is some useful information about the environment you are running in:
                                 return s.strip()
 
                             def _request_summary(src_text: str):
-                                return self.client.chat.completions.create(
+                                # 摘要不额外设上限：写死 1000 会把摘要下半段截断，
+                                # 而摘要是被隐藏历史的唯一载体，截断=永久丢信息（2026-12-31 boss 指出）。
+                                # 默认跟随模型输出上限；可用 compress_max_tokens 显式覆盖。
+                                _cap = int(self.config.get("compress_max_tokens") or 0) \
+                                    or int(self.max_output_tokens or 0)
+                                _kw = dict(
                                     model=self.model_name,
                                     messages=[{"role": "user", "content": _build_summary_prompt(src_text)}],
                                     temperature=0.3,
-                                    max_tokens=1000,
                                     # 全量输入可能较大，给足时间；可用 compress_timeout 覆盖
-                                    timeout=float(self.config.get("compress_timeout", 60))
+                                    timeout=float(self.config.get("compress_timeout", 60)),
                                 )
+                                if _cap > 0:
+                                    _kw["max_tokens"] = _cap
+                                return self.client.chat.completions.create(**_kw)
+
+                            def _check_summary_truncated(resp):
+                                """摘要若因长度被截断（finish_reason=length），告警但不静默吞掉。"""
+                                try:
+                                    fr = getattr(resp.choices[0], "finish_reason", None)
+                                    if fr == "length":
+                                        logger.warning(
+                                            "AI 压缩摘要 finish_reason=length，输出被截断，"
+                                            "请调高 max_output_tokens 或 compress_max_tokens"
+                                        )
+                                except Exception:
+                                    pass
 
                             def _is_context_overflow(err: Exception) -> bool:
                                 text = str(err).lower()
@@ -2810,6 +2834,7 @@ Here is some useful information about the environment you are running in:
                                 # 全量喂入：增量是上一轮滑动窗口的子集，上一轮主请求已成功，
                                 # 说明它必然在模型上下文内。仅当上游仍报超限时才降级截断重试。
                                 summary_resp = _request_summary(joined_text)
+                                _check_summary_truncated(summary_resp)
                                 _msg = summary_resp.choices[0].message
                                 summary_content = (_msg.content or "").strip()
                                 # thinking 模型常把全部输出放进 reasoning_content，content 为 None。

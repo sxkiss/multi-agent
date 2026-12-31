@@ -70,7 +70,7 @@ function parseChatHistory(data, completedToolIds = []) {
   }
   if (Array.isArray(data)) {
     for (const row of data) {
-      if (row.role === 'tool' && row.tool_call_id && row.content) {
+      if (row.role === 'tool' && row.tool_call_id) {
         const resultText = Array.isArray(row.content)
           ? (row.content.find(c => c.type === 'text')?.text || '')
           : (typeof row.content === 'string' ? row.content : JSON.stringify(row.content))

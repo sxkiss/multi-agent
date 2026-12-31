@@ -63,6 +63,7 @@
       <button type="button" :class="{ active: chatMode === 'opencode' }" @click="onOpencodeMode">opencode</button>
       <button type="button" :class="{ active: chatMode === 'claude' }" @click="chatMode = 'claude'">claude</button>
       <button type="button" :class="{ active: chatMode === 'codex' }" @click="chatMode = 'codex'">codex</button>
+      <button type="button" :class="{ active: chatMode === 'dsh' }" @click="chatMode = 'dsh'">dsh</button>
       <button type="button" :class="{ active: chatMode === 'single' }" @click="chatMode = 'single'">单 Agent</button>
     </div>
     <!-- 模式状态指示器 -->
@@ -91,7 +92,7 @@
       </div>
     </div>
     <!-- opencode / claude / codex / 单 Agent 模式：目录 / 提示词模板 / 自定义指令 -->
-    <div class="codex-bar" v-if="['opencode', 'claude', 'codex', 'single'].includes(chatMode)">
+    <div class="codex-bar" v-if="['opencode', 'claude', 'codex', 'dsh', 'single'].includes(chatMode)">
       <div class="codex-field">
         <label for="oc-workspace-input">工作目录</label>
         <input id="oc-workspace-input" v-model="ocWorkspace" placeholder="填入目标项目路径，如 /path/to/project" @change="onWorkspaceChange">
@@ -111,6 +112,7 @@
       <a class="codex-manage" href="/static/opencode_panel.html" target="_blank" v-if="chatMode === 'opencode'">opencode 管理面板</a>
       <a class="codex-manage" href="/static/claude_panel.html" target="_blank" v-if="chatMode === 'claude'">claude 管理面板</a>
       <a class="codex-manage" href="/static/codex_panel.html" target="_blank" v-if="chatMode === 'codex'">codex 管理面板</a>
+      <a class="codex-manage" href="/static/dsh_panel.html" target="_blank" v-if="chatMode === 'dsh'">dsh 管理面板</a>
     </div>
     <ChatInput
       ref="chatInputRef"
@@ -280,10 +282,10 @@ function onOpencodeMode() {
 }
 
 // 页面加载时如果已是 opencode/claude/codex/single 模式，立即加载配置
-if (['opencode', 'claude', 'codex', 'single'].includes(chatMode.value)) {
+if (['opencode', 'claude', 'codex', 'dsh', 'single'].includes(chatMode.value)) {
   loadOpencodeConfig()
 }
-watch(chatMode, (v) => { if (['opencode', 'claude', 'codex', 'single'].includes(v) && !ocBuiltinTemplates.value.length) loadOpencodeConfig() })
+watch(chatMode, (v) => { if (['opencode', 'claude', 'codex', 'dsh', 'single'].includes(v) && !ocBuiltinTemplates.value.length) loadOpencodeConfig() })
 const showModelPopover = ref(false)
 const showToolPopover = ref(false)
 

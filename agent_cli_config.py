@@ -10,6 +10,7 @@ import logging
 import os
 import shutil
 import stat as _stat
+import re
 import subprocess
 
 import public
@@ -301,3 +302,100 @@ class CliConfigMixin:
         except Exception as e:
             logger.warning("接口异常已脱敏对外返回", exc_info=True)
             return public.returnMsg(False, 'codex 测试失败')
+
+    # ── dsh CLI 配置 ─────────────────────────────────────────────────────
+
+    _DSH_PATCH_PATH = ""  # 延迟解析（dsh_bridge.dsh_home + DSH_PROFILE）
+
+    def dsh_get_config(self, get=None):
+        """读取 dsh multi profile patch 配置"""
+        import shutil as _shutil
+        from chat_client.dsh_bridge import _dsh_path, dsh_home as _dsh_home, _upstream_base_url, _upstream_model
+        bin_path = _dsh_path()
+        available = bool(bin_path) and (os.path.exists(bin_path) if os.path.isabs(bin_path) else bool(_shutil.which(bin_path)))
+        profile = os.environ.get("DSH_PROFILE") or "multi"
+        patch_path = os.path.join(_dsh_home(), "profiles", profile, "cordis.patch.yml")
+        cfg = {"base_url": _upstream_base_url(), "model": _upstream_model(), "profile": profile, "config_path": patch_path}
+        try:
+            if os.path.exists(patch_path):
+                txt = open(patch_path, 'r', encoding='utf-8').read()
+                m = re.search(r'baseURL:\s*(\S+)', txt)
+                if m: cfg["base_url"] = m.group(1)
+                mm = re.search(r'models:\s*\n\s*-\s*id:\s*(\S+)', txt)
+                if mm: cfg["model"] = mm.group(1)
+        except Exception as e:
+            logger.warning("读取 dsh patch 配置失败: %s", e)
+        cfg["binary"] = bin_path
+        cfg["available"] = bool(available)
+        return public.return_data(True, data=cfg)
+
+    def dsh_save_config(self, get):
+        """保存 baseURL/model 到 profile patch（不存在则先自举）"""
+        from chat_client.dsh_bridge import dsh_home as _dsh_home, _upstream_base_url, _upstream_model, _bootstrap_profile
+        base_url = str(get.get('base_url', '')).strip() or _upstream_base_url()
+        model = str(get.get('model', '')).strip() or _upstream_model()
+        profile = os.environ.get("DSH_PROFILE") or "multi"
+        _bootstrap_profile()
+        patch_path = os.path.join(_dsh_home(), "profiles", profile, "cordis.patch.yml")
+        try:
+            if not str(get.get('base_url', '')).strip() and not str(get.get('model', '')).strip():
+                return public.returnMsg(True, "配置无变更，已确保 profile 存在")
+            content = f"""- id: llm-pi-ai
+  name: '@deepseek-ai/dsh-llm-pi-ai'
+  config:
+    providers:
+      custom-upstream:
+        displayName: 本机上游
+        apiKeyEnv: DSH_UPSTREAM_API_KEY
+        api: openai-completions
+        baseURL: {base_url}
+        models:
+          - id: {model}
+- id: agent-default-model
+  name: '@deepseek-ai/dsh-agent-default-model'
+  config:
+    provider: custom-upstream
+    model: {model}
+- id: session-title-llm
+  name: '@deepseek-ai/dsh-session-title-first-prompt-llm'
+  disabled: true
+"""
+            os.makedirs(os.path.dirname(patch_path), exist_ok=True)
+            with open(patch_path, 'w', encoding='utf-8') as f:
+                f.write(content)
+            return public.returnMsg(True, "保存成功")
+        except Exception:
+            logger.warning("接口异常已脱敏对外返回", exc_info=True)
+            return public.returnMsg(False, '保存失败')
+
+    def dsh_get_status(self, get=None):
+        """探测 dsh 二进制状态"""
+        import shutil as _shutil
+        from chat_client.dsh_bridge import _dsh_path
+        bin_path = _dsh_path()
+        available = False
+        if bin_path and os.path.isabs(bin_path) and os.path.exists(bin_path):
+            available = os.access(bin_path, os.X_OK)
+        elif bin_path and _shutil.which(bin_path):
+            available = True
+        return public.return_data(True, data={"binary": bin_path, "available": bool(available)})
+
+    def dsh_test_exec(self, get=None):
+        """跑 dsh --version 验证二进制可用"""
+        from chat_client.dsh_bridge import _dsh_path
+        bin_path = _dsh_path()
+        if not bin_path:
+            return public.returnMsg(False, "未定位到 dsh 二进制")
+        try:
+            env = os.environ.copy()
+            dsh_bin = os.path.dirname(bin_path)
+            if os.path.isdir(dsh_bin):
+                env["PATH"] = dsh_bin + os.pathsep + env.get("PATH", "")
+            proc = subprocess.run(
+                [bin_path, "--version"], capture_output=True, text=True, timeout=10, env=env
+            )
+            ver = (proc.stdout or proc.stderr or "").strip().splitlines()[0] if (proc.stdout or proc.stderr) else ""
+            return public.return_data(True, data={"version": ver, "returncode": proc.returncode})
+        except Exception:
+            logger.warning("接口异常已脱敏对外返回", exc_info=True)
+            return public.returnMsg(False, 'dsh 测试失败')

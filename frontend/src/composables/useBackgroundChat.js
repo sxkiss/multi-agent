@@ -390,7 +390,7 @@ function createBackgroundChat(deps) {
 
   // 启动后台聊天任务并订阅其事件流
   async function getAIResponseStream(message, sessionId, model, tools, webSearch, onChunk, onComplete, onError, onThink, onToolCall, onToolResult, onMetaInfo, queueIndex = -1) {
-    const isOpencode = ['opencode', 'claude', 'codex', 'single'].includes(chatMode.value || 'group')
+    const isOpencode = ['opencode', 'claude', 'codex', 'dsh', 'single'].includes(chatMode.value || 'group')
     const activeMode = (chatMode.value || 'group') === 'group' ? 'group' : (chatMode.value || 'group')
     const endpoint = '/api/chat/start'
     const payload = {
@@ -422,7 +422,7 @@ function createBackgroundChat(deps) {
       // 传递工作目录：优先使用当前模式下的 workspace 输入框，其次回退到全局配置
       ...((groupWorkspace.value.trim() && chatMode.value === 'group')
         ? { workspace: groupWorkspace.value.trim() }
-        : ((!['opencode', 'claude', 'codex', 'single'].includes(chatMode.value) && globalConfig.value?.workspace)
+        : ((!['opencode', 'claude', 'codex', 'dsh', 'single'].includes(chatMode.value) && globalConfig.value?.workspace)
           ? { workspace: globalConfig.value.workspace }
           : {}))
     }

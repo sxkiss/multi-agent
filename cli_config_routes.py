@@ -89,6 +89,30 @@ def register_cli_config_routes(app, agent_main) -> None:
     async def api_codex_test(request: Request):
         return JSONResponse(_AGENT.codex_test_exec({}))
 
+    # ── dsh ─────────────────────────────────────────────────────────────
+    @app.get("/api/dsh/cli-config")
+    async def api_dsh_cli_config_get(request: Request):
+        return JSONResponse(_AGENT.dsh_get_config({}))
+
+    @app.post("/api/dsh/cli-config")
+    async def api_dsh_cli_config_post(request: Request):
+        params = dict(request.query_params)
+        try:
+            body = await request.json()
+            if isinstance(body, dict):
+                params.update(body)
+        except Exception:
+            logger.warning("plugin dsh_save 参数提取异常", exc_info=True)
+        return JSONResponse(_AGENT.dsh_save_config(params))
+
+    @app.get("/api/dsh/status")
+    async def api_dsh_status(request: Request):
+        return JSONResponse(_AGENT.dsh_get_status({}))
+
+    @app.post("/api/dsh/test")
+    async def api_dsh_test(request: Request):
+        return JSONResponse(_AGENT.dsh_test_exec({}))
+
     @app.get("/api/opencode/status")
     async def api_opencode_status(request: Request):
         params = dict(request.query_params)
