@@ -65,10 +65,13 @@ class ChatFlowMixin:
 
         mode = str(get.get('mode', '')).strip().lower()
         user_input = str(get.get('message', '')).strip()
-        if not user_input:
+        # 图片/附件可单独成消息（IM 通道常见）：message 为空但带 images 时放行，
+        # 由 _build_chat_agent 把 images 合并进 user_input；两者皆空才是真缺参。
+        has_images = bool(get.get('images'))
+        if not user_input and not has_images:
             return public.returnMsg(False, "缺少参数 message")
 
-        label = str(user_input)[:36]
+        label = str(user_input)[:36] if user_input else "[图片消息]"
         job = chat_jobs.create_if_idle(session_id, label)
         if job is None:
             return public.returnMsg(
